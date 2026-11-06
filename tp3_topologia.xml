@@ -33,7 +33,7 @@
         <service name="DefaultRoute"/>
       </services>
     </device>
-    <device id="5" name="R1-Classifier" type="router" class="" image="">
+    <device id="5" name="R1-Firewall" type="router" class="" image="">
       <position x="410" y="300"/>
       <services>
         <service name="zebra"/>
@@ -41,7 +41,7 @@
         <service name="IPForward"/>
       </services>
     </device>
-    <device id="6" name="R2-Firewall" type="router" class="" image="">
+    <device id="6" name="R2-Classifier" type="router" class="" image="">
       <position x="560" y="300"/>
       <services>
         <service name="zebra"/>
@@ -103,6 +103,7 @@
     </link>
     <link node1="8" node2="21">
       <iface1 id="1" name="eth1" ip4="10.0.2.1" ip4_mask="24"/>
+      <options delay="0" bandwidth="10000000" loss="0.0" dup="0" jitter="0" unidirectional="0"/>
     </link>
     <link node1="9" node2="21">
       <iface1 id="0" name="eth0" ip4="10.0.2.10" ip4_mask="24"/>

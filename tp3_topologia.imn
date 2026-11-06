@@ -66,7 +66,7 @@ node n5 {
     type router
     model router
     network-config {
-	hostname R1-Classifier
+	hostname R1-Firewall
 	!
 	interface eth0
 	 ip address 10.0.1.1/24
@@ -86,7 +86,7 @@ node n6 {
     type router
     model router
     network-config {
-	hostname R2-Firewall
+	hostname R2-Classifier
 	!
 	interface eth0
 	 ip address 10.0.12.2/24
@@ -229,7 +229,7 @@ link l8 {
 
 link l9 {
     nodes {n8 n11}
-    bandwidth 0
+    bandwidth 10000000
 }
 
 link l10 {
