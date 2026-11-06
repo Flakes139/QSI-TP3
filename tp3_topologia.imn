@@ -1,0 +1,258 @@
+node n1 {
+    type router
+    model PC
+    network-config {
+	hostname PC-VoIP
+	!
+	interface eth0
+	 ip address 10.0.1.10/24
+	!
+    }
+    canvas c1
+    iconcoords {80.0 120.0}
+    labelcoords {80.0 152.0}
+    interface-peer {eth0 n10}
+}
+
+node n2 {
+    type router
+    model PC
+    network-config {
+	hostname PC-Video
+	!
+	interface eth0
+	 ip address 10.0.1.11/24
+	!
+    }
+    canvas c1
+    iconcoords {80.0 250.0}
+    labelcoords {80.0 282.0}
+    interface-peer {eth0 n10}
+}
+
+node n3 {
+    type router
+    model PC
+    network-config {
+	hostname PC-Bulk
+	!
+	interface eth0
+	 ip address 10.0.1.12/24
+	!
+    }
+    canvas c1
+    iconcoords {80.0 380.0}
+    labelcoords {80.0 412.0}
+    interface-peer {eth0 n10}
+}
+
+node n4 {
+    type router
+    model PC
+    network-config {
+	hostname PC-Intruso
+	!
+	interface eth0
+	 ip address 10.0.1.13/24
+	!
+    }
+    canvas c1
+    iconcoords {80.0 500.0}
+    labelcoords {80.0 532.0}
+    interface-peer {eth0 n10}
+}
+
+node n5 {
+    type router
+    model router
+    network-config {
+	hostname R1-Classifier
+	!
+	interface eth0
+	 ip address 10.0.1.1/24
+	!
+	interface eth1
+	 ip address 10.0.12.1/24
+	!
+    }
+    canvas c1
+    iconcoords {410.0 300.0}
+    labelcoords {410.0 332.0}
+    interface-peer {eth0 n10}
+    interface-peer {eth1 n6}
+}
+
+node n6 {
+    type router
+    model router
+    network-config {
+	hostname R2-Firewall
+	!
+	interface eth0
+	 ip address 10.0.12.2/24
+	!
+	interface eth1
+	 ip address 10.0.23.2/24
+	!
+    }
+    canvas c1
+    iconcoords {560.0 300.0}
+    labelcoords {560.0 332.0}
+    interface-peer {eth0 n5}
+    interface-peer {eth1 n7}
+}
+
+node n7 {
+    type router
+    model router
+    network-config {
+	hostname R3-Policer
+	!
+	interface eth0
+	 ip address 10.0.23.3/24
+	!
+	interface eth1
+	 ip address 10.0.34.3/24
+	!
+    }
+    canvas c1
+    iconcoords {710.0 300.0}
+    labelcoords {710.0 332.0}
+    interface-peer {eth0 n6}
+    interface-peer {eth1 n8}
+}
+
+node n8 {
+    type router
+    model router
+    network-config {
+	hostname R4-Monitor
+	!
+	interface eth0
+	 ip address 10.0.34.4/24
+	!
+	interface eth1
+	 ip address 10.0.2.1/24
+	!
+    }
+    canvas c1
+    iconcoords {860.0 300.0}
+    labelcoords {860.0 332.0}
+    interface-peer {eth0 n7}
+    interface-peer {eth1 n11}
+}
+
+node n9 {
+    type router
+    model host
+    network-config {
+	hostname Servidor
+	!
+	interface eth0
+	 ip address 10.0.2.10/24
+	!
+    }
+    canvas c1
+    iconcoords {1200.0 300.0}
+    labelcoords {1200.0 332.0}
+    interface-peer {eth0 n11}
+}
+
+node n10 {
+    type lanswitch
+    network-config {
+	hostname SW1
+	!
+    }
+    canvas c1
+    iconcoords {250.0 300.0}
+    labelcoords {250.0 324.0}
+    interface-peer {e0 n1}
+    interface-peer {e1 n2}
+    interface-peer {e2 n3}
+    interface-peer {e3 n4}
+    interface-peer {e4 n5}
+}
+
+node n11 {
+    type lanswitch
+    network-config {
+	hostname SW2
+	!
+    }
+    canvas c1
+    iconcoords {1050.0 300.0}
+    labelcoords {1050.0 324.0}
+    interface-peer {e0 n8}
+    interface-peer {e1 n9}
+}
+
+link l1 {
+    nodes {n1 n10}
+    bandwidth 0
+}
+
+link l2 {
+    nodes {n2 n10}
+    bandwidth 0
+}
+
+link l3 {
+    nodes {n3 n10}
+    bandwidth 0
+}
+
+link l4 {
+    nodes {n4 n10}
+    bandwidth 0
+}
+
+link l5 {
+    nodes {n5 n10}
+    bandwidth 0
+}
+
+link l6 {
+    nodes {n5 n6}
+    bandwidth 0
+}
+
+link l7 {
+    nodes {n6 n7}
+    bandwidth 0
+}
+
+link l8 {
+    nodes {n7 n8}
+    bandwidth 0
+}
+
+link l9 {
+    nodes {n8 n11}
+    bandwidth 0
+}
+
+link l10 {
+    nodes {n9 n11}
+    bandwidth 0
+}
+
+canvas c1 {
+    name {Canvas1}
+}
+
+option global {
+    interface_names yes
+    ip_addresses yes
+    ipv6_addresses no
+    node_labels yes
+    link_labels yes
+    show_api no
+    background_images no
+    annotations yes
+    grid yes
+    traffic_start 0
+}
+
+option session {
+}

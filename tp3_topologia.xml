@@ -1,0 +1,111 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<scenario name="tp3_topologia.xml">
+  <networks>
+    <network id="20" name="SW1" type="SWITCH">
+      <position x="250" y="300"/>
+    </network>
+    <network id="21" name="SW2" type="SWITCH">
+      <position x="1050" y="300"/>
+    </network>
+  </networks>
+  <devices>
+    <device id="1" name="PC-VoIP" type="PC" class="" image="">
+      <position x="80" y="120"/>
+      <services>
+        <service name="DefaultRoute"/>
+      </services>
+    </device>
+    <device id="2" name="PC-Video" type="PC" class="" image="">
+      <position x="80" y="250"/>
+      <services>
+        <service name="DefaultRoute"/>
+      </services>
+    </device>
+    <device id="3" name="PC-Bulk" type="PC" class="" image="">
+      <position x="80" y="380"/>
+      <services>
+        <service name="DefaultRoute"/>
+      </services>
+    </device>
+    <device id="4" name="PC-Intruso" type="PC" class="" image="">
+      <position x="80" y="500"/>
+      <services>
+        <service name="DefaultRoute"/>
+      </services>
+    </device>
+    <device id="5" name="R1-Classifier" type="router" class="" image="">
+      <position x="410" y="300"/>
+      <services>
+        <service name="zebra"/>
+        <service name="OSPFv2"/>
+        <service name="IPForward"/>
+      </services>
+    </device>
+    <device id="6" name="R2-Firewall" type="router" class="" image="">
+      <position x="560" y="300"/>
+      <services>
+        <service name="zebra"/>
+        <service name="OSPFv2"/>
+        <service name="IPForward"/>
+      </services>
+    </device>
+    <device id="7" name="R3-Policer" type="router" class="" image="">
+      <position x="710" y="300"/>
+      <services>
+        <service name="zebra"/>
+        <service name="OSPFv2"/>
+        <service name="IPForward"/>
+      </services>
+    </device>
+    <device id="8" name="R4-Monitor" type="router" class="" image="">
+      <position x="860" y="300"/>
+      <services>
+        <service name="zebra"/>
+        <service name="OSPFv2"/>
+        <service name="IPForward"/>
+      </services>
+    </device>
+    <device id="9" name="Servidor" type="host" class="" image="">
+      <position x="1200" y="300"/>
+      <services>
+        <service name="DefaultRoute"/>
+        <service name="SSH"/>
+      </services>
+    </device>
+  </devices>
+  <links>
+    <link node1="1" node2="20">
+      <iface1 id="0" name="eth0" ip4="10.0.1.10" ip4_mask="24"/>
+    </link>
+    <link node1="2" node2="20">
+      <iface1 id="0" name="eth0" ip4="10.0.1.11" ip4_mask="24"/>
+    </link>
+    <link node1="3" node2="20">
+      <iface1 id="0" name="eth0" ip4="10.0.1.12" ip4_mask="24"/>
+    </link>
+    <link node1="4" node2="20">
+      <iface1 id="0" name="eth0" ip4="10.0.1.13" ip4_mask="24"/>
+    </link>
+    <link node1="5" node2="20">
+      <iface1 id="0" name="eth0" ip4="10.0.1.1" ip4_mask="24"/>
+    </link>
+    <link node1="5" node2="6">
+      <iface1 id="1" name="eth1" ip4="10.0.12.1" ip4_mask="24"/>
+      <iface2 id="0" name="eth0" ip4="10.0.12.2" ip4_mask="24"/>
+    </link>
+    <link node1="6" node2="7">
+      <iface1 id="1" name="eth1" ip4="10.0.23.2" ip4_mask="24"/>
+      <iface2 id="0" name="eth0" ip4="10.0.23.3" ip4_mask="24"/>
+    </link>
+    <link node1="7" node2="8">
+      <iface1 id="1" name="eth1" ip4="10.0.34.3" ip4_mask="24"/>
+      <iface2 id="0" name="eth0" ip4="10.0.34.4" ip4_mask="24"/>
+    </link>
+    <link node1="8" node2="21">
+      <iface1 id="1" name="eth1" ip4="10.0.2.1" ip4_mask="24"/>
+    </link>
+    <link node1="9" node2="21">
+      <iface1 id="0" name="eth0" ip4="10.0.2.10" ip4_mask="24"/>
+    </link>
+  </links>
+</scenario>
