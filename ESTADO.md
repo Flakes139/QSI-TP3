@@ -29,8 +29,8 @@ Este ficheiro é a **fonte de verdade** do progresso. Lido e atualizado pelo age
 |---|---|---|---|---|---|
 | 1 | Instalar CORE na VM | VM | [x] | [ ] | Confirmar versão do CORE e registá-la no README |
 | 2 | Topologia base `tp3_topologia.imn` / `.xml` | Agente | [x] | [ ] | Commit `ae73724` |
-| 3 | Gargalo 10 Mbit/s em `l9` + ordem Firewall → Classifier | Agente | [x] | [ ] | Testar: abrir no CORE, `tc qdisc show dev eth1` no R4 deve mostrar o limite |
-| 4 | Script de verificação de conectividade (ping de todos os PCs ao Servidor, rotas OSPF, qdiscs) | Agente | [ ] | [ ] | `scripts/check_connectivity.sh` |
+| 3 | Gargalo 10 Mbit/s em `l9` + ordem Firewall → Classifier | Agente | [x] | [ ] | Testar: abrir no CORE, `tc qdisc show dev eth1` no R4 deve mostrar o limite. Algumas versões do CORE aplicam-no na veth do lado do host (`sudo tc qdisc show \| grep 10Mbit` na VM); o script do passo 4 verifica os dois sítios |
+| 4 | Script de verificação de conectividade (ping de todos os PCs ao Servidor, rotas OSPF, qdiscs) | Agente | [x] | [ ] | `scripts/check_connectivity.sh`. Testar na VM, com a sessão em Start e ~40 s após o arranque (OSPF): `mkdir -p experiments/connectivity && sudo bash scripts/check_connectivity.sh \| tee experiments/connectivity/check_$(date +%Y%m%d_%H%M%S).txt`. Esperado: `Resumo: N OK, 0 FALHA` e código de saída 0 (o PC-Intruso ainda chega ao Servidor; depois do passo 11 usar `--firewall`). Sem `vcmd`: correr com `--local` no terminal de cada nó. Fazer commit do ficheiro gerado como evidência |
 | 5 | Scripts de geração de tráfego (VoIP, Vídeo, Bulk, Intruso) e servidores iperf3 | Agente | [ ] | [ ] | `traffic/` |
 | 6 | Script de experiência baseline (sem QoS), recolha em JSON | Agente | [ ] | [ ] | `experiments/baseline/` |
 | 7 | Executar baseline na VM e guardar resultados no repo | VM | [ ] | [ ] | Depende de 4–6 |
@@ -73,3 +73,4 @@ Este ficheiro é a **fonte de verdade** do progresso. Lido e atualizado pelo age
 | 2026-11-06 | 2 | Topologia criada no CORE (`.imn` e `.xml`) | Grupo |
 | 2026-11-06 | 3 | Gargalo de 10 Mbit/s no link R4–SW2; R1 passa a Firewall e R2 a Classifier | Claude |
 | 2026-11-06 | — | Criados `ESTADO.md`, README atualizado e agente `tp3-executor` | Claude |
+| 2026-11-07 | 4 | `scripts/check_connectivity.sh`: verifica IPs, ip_forward, rotas OSPF, próximo salto ao longo da cadeia, vizinhos OSPF, pings PCs → Servidor e limite de 10 Mbit/s no l9 (modo VM via `vcmd` ou modo nó `--local`). Só verificado com `bash -n`, falta teste na VM | tp3-executor |

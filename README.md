@@ -47,6 +47,7 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Topologia de cenário 1 (`.imn` e `.xml`)
 - [x] Gargalo de 10 Mbit/s e reordenação da cadeia (Firewall → Classifier → Policer → Monitor)
 - [x] `ESTADO.md` com o plano passo a passo e o agente `tp3-executor` (`.claude/agents/`)
+- [x] Script de verificação de conectividade (`scripts/check_connectivity.sh`)
 - [ ] Conectividade validada na VM
 - [ ] Scripts de tráfego e baseline sem QoS
 - [ ] Proposta (semana 3)
@@ -58,15 +59,30 @@ Os passos seguintes e o estado de cada um estão em [ESTADO.md](ESTADO.md).
 ```
 tp3_topologia.imn / .xml   topologia CORE
 ESTADO.md                  plano e estado de cada passo
+scripts/
+  check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs (passo 4)
+sh/run.sh                  lançador de tráfego do grupo via vcmd (usa servidor.sh, bulk.sh, video.sh, voip.sh, ainda fora do repo)
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `scripts/`, `traffic/`, `vnfs/`, `experiments/`, `analysis/`, `docs/`.
+Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `experiments/`, `analysis/`, `docs/`.
 
 ## Como usar
 
 1. Na VM, abrir `tp3_topologia.xml` (ou `.imn`) no CORE e arrancar a sessão.
 2. Seguir os passos em [ESTADO.md](ESTADO.md). As instruções de execução de cada script vão sendo acrescentadas aqui.
+
+### Verificar a conectividade
+
+Esperar cerca de 40 s depois do Start, para o OSPF convergir. Depois, num terminal da VM fora dos nós, na raiz do repositório:
+
+```bash
+sudo bash scripts/check_connectivity.sh               # todos os nós, via vcmd
+sudo bash scripts/check_connectivity.sh --firewall    # depois da VNF firewall: espera o PC-Intruso bloqueado
+sudo bash scripts/check_connectivity.sh --sessao /tmp/pycore.1   # escolher a sessão
+```
+
+Se o `vcmd` não existir, abrir o terminal de um nó no CORE e correr `bash <repo>/scripts/check_connectivity.sh --local`, que verifica só esse nó. O script mostra uma linha `[OK]`, `[FALHA]` ou `[AVISO]` por verificação e sai com código 0 se não houver falhas. Para guardar evidência, redirecionar a saída para `experiments/connectivity/` com `tee`.
 
 ## Agente `tp3-executor`
 

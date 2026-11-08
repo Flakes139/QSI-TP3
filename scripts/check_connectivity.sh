@@ -1,0 +1,336 @@
+#!/usr/bin/env bash
+# =============================================================================
+# check_connectivity.sh — Verificação de conectividade da topologia TP3 (passo 4)
+#
+# Verifica, nó a nó:
+#   1. endereços IPv4 de cada interface (comparados com a topologia);
+#   2. IP forwarding ativo nos routers;
+#   3. rotas: rota por omissão nos PCs/Servidor, rota para todas as sub-redes
+#      nos routers (aprendidas por OSPF) e próximo salto ao longo da cadeia
+#      R1 -> R2 -> R3 -> R4 nos dois sentidos;
+#   4. vizinhos OSPF em estado Full (via vtysh, se existir);
+#   5. ping de todos os PCs ao Servidor (e do Servidor ao PC-VoIP);
+#   6. qdiscs: limite de 10 Mbit/s no link l9 (R4-Monitor eth1 <-> SW2) e
+#      qdisc atual da R3-Policer eth1 (informativo).
+#
+# Onde corre / como se executa (dois modos):
+#
+#   a) Modo VM (recomendado) — num terminal normal da VM, FORA dos nós, com a
+#      sessão do CORE em Start. Usa `vcmd` para executar comandos em cada nó:
+#          sudo bash scripts/check_connectivity.sh
+#          sudo bash scripts/check_connectivity.sh --sessao /tmp/pycore.1
+#          sudo bash scripts/check_connectivity.sh --firewall   # após o passo 11
+#
+#   b) Modo nó — dentro do terminal de UM nó do CORE (duplo clique no nó).
+#      Só corre as verificações desse nó (identificado pelo hostname):
+#          bash /caminho/para/QSI-TP3/scripts/check_connectivity.sh --local
+#      Use este modo se `vcmd` não existir na sua versão do CORE.
+#
+# Opções:
+#   --local           modo nó (só o nó atual)
+#   --no NOME         em modo nó, força o nome do nó (em vez de `hostname`)
+#   --sessao DIR      diretório da sessão CORE (por omissão: o /tmp/pycore.* mais recente)
+#   --firewall        espera que o PC-Intruso NÃO chegue ao Servidor (VNF R1 ativa)
+#   -h | --help       esta ajuda
+#
+# Código de saída: 0 se não houver nenhum FALHA, 1 caso contrário.
+# Para guardar evidência:
+#   sudo bash scripts/check_connectivity.sh | tee experiments/connectivity/check_$(date +%Y%m%d_%H%M%S).txt
+#
+# Nota: o OSPF demora ~30-40 s a convergir depois do Start; se as rotas
+# falharem logo a seguir ao arranque, espere e volte a correr.
+# =============================================================================
+set -euo pipefail
+
+# ------------------------------- Parâmetros ---------------------------------
+SERVIDOR_IP="10.0.2.10"
+VOIP_IP="10.0.1.10"
+GW_PCS="10.0.1.1"            # R1-Firewall eth0
+GW_SERVIDOR="10.0.2.1"       # R4-Monitor eth1
+
+PING_COUNT=3
+PING_TIMEOUT=2               # segundos por resposta
+
+BOTTLENECK_NODE="R4-Monitor"
+BOTTLENECK_IFACE="eth1"
+BOTTLENECK_RATE_RE='rate (10Mbit|10000Kbit|10000000bit)([^0-9]|$)'
+POLICER_NODE="R3-Policer"
+POLICER_IFACE="eth1"
+
+# Ordem dos nós a verificar
+NODES=(PC-VoIP PC-Video PC-Bulk PC-Intruso R1-Firewall R2-Classifier R3-Policer R4-Monitor Servidor)
+PCS=(PC-VoIP PC-Video PC-Bulk PC-Intruso)
+ROUTERS=(R1-Firewall R2-Classifier R3-Policer R4-Monitor)
+INTRUSO="PC-Intruso"
+
+# Endereços esperados por nó: "iface=ip/prefixo ..."
+declare -A ADDRS=(
+  [PC-VoIP]="eth0=10.0.1.10/24"
+  [PC-Video]="eth0=10.0.1.11/24"
+  [PC-Bulk]="eth0=10.0.1.12/24"
+  [PC-Intruso]="eth0=10.0.1.13/24"
+  [R1-Firewall]="eth0=10.0.1.1/24 eth1=10.0.12.1/24"
+  [R2-Classifier]="eth0=10.0.12.2/24 eth1=10.0.23.2/24"
+  [R3-Policer]="eth0=10.0.23.3/24 eth1=10.0.34.3/24"
+  [R4-Monitor]="eth0=10.0.34.4/24 eth1=10.0.2.1/24"
+  [Servidor]="eth0=10.0.2.10/24"
+)
+
+# Rota por omissão esperada nos hosts
+declare -A DEFAULT_GW=(
+  [PC-VoIP]="$GW_PCS" [PC-Video]="$GW_PCS" [PC-Bulk]="$GW_PCS" [PC-Intruso]="$GW_PCS"
+  [Servidor]="$GW_SERVIDOR"
+)
+
+# Sub-redes que todos os routers têm de conhecer
+SUBNETS=(10.0.1.0/24 10.0.12.0/24 10.0.23.0/24 10.0.34.0/24 10.0.2.0/24)
+
+# Próximo salto esperado em cada router: "via IP" ou "dev IFACE" (ligação direta)
+declare -A NH_TO_SERVIDOR=(
+  [R1-Firewall]="via 10.0.12.2" [R2-Classifier]="via 10.0.23.3"
+  [R3-Policer]="via 10.0.34.4"  [R4-Monitor]="dev eth1"
+)
+declare -A NH_TO_PCS=(
+  [R1-Firewall]="dev eth0"      [R2-Classifier]="via 10.0.12.1"
+  [R3-Policer]="via 10.0.23.2"  [R4-Monitor]="via 10.0.34.3"
+)
+
+# Número de vizinhos OSPF esperados (cadeia linear)
+declare -A OSPF_NEIGH=(
+  [R1-Firewall]=1 [R2-Classifier]=2 [R3-Policer]=2 [R4-Monitor]=1
+)
+# ----------------------------------------------------------------------------
+
+MODE="vm"
+LOCAL_NODE=""
+SESS=""
+INTRUSO_ESPERADO="alcanca"   # "alcanca" (sem firewall) ou "bloqueado" (com firewall)
+
+usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --local)    MODE="local"; shift ;;
+    --no)       LOCAL_NODE="${2:?falta o nome do nó}"; shift 2 ;;
+    --sessao)   SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
+    --firewall) INTRUSO_ESPERADO="bloqueado"; shift ;;
+    -h|--help)  usage; exit 0 ;;
+    *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+N_OK=0; N_FAIL=0; N_WARN=0
+ok()   { N_OK=$((N_OK + 1));     printf '  [OK]    %s\n' "$*"; }
+fail() { N_FAIL=$((N_FAIL + 1)); printf '  [FALHA] %s\n' "$*"; }
+warn() { N_WARN=$((N_WARN + 1)); printf '  [AVISO] %s\n' "$*"; }
+info() { printf '  [INFO]  %s\n' "$*"; }
+
+in_list() { local x="$1"; shift; local e; for e in "$@"; do [ "$e" = "$x" ] && return 0; done; return 1; }
+
+# Executa um comando no nó indicado (via vcmd no modo VM, diretamente no modo nó)
+run_on() {
+  local node="$1"; shift
+  if [ "$MODE" = "vm" ]; then
+    vcmd -c "$SESS/$node" -- "$@"
+  else
+    "$@"
+  fi
+}
+
+# ------------------------------ Preparação ----------------------------------
+if [ "$MODE" = "vm" ]; then
+  if [ "$EUID" -ne 0 ]; then echo "Modo VM requer root: sudo bash $0" >&2; exit 2; fi
+  if ! command -v vcmd >/dev/null 2>&1; then
+    echo "vcmd não encontrado. Corra o script dentro de cada nó com --local." >&2; exit 2
+  fi
+  if [ -z "$SESS" ]; then
+    SESS=$(ls -d /tmp/pycore.* 2>/dev/null | sort -t. -k2 -n | tail -1 || true)
+  fi
+  if [ -z "$SESS" ] || [ ! -d "$SESS" ]; then
+    echo "Nenhuma sessão CORE ativa encontrada (carregue em Start ou use --sessao)." >&2; exit 2
+  fi
+  TARGETS=("${NODES[@]}")
+  echo "Modo VM — sessão: $SESS"
+else
+  [ -z "$LOCAL_NODE" ] && LOCAL_NODE="$(hostname)"
+  if [ -z "${ADDRS[$LOCAL_NODE]+x}" ]; then
+    echo "Nó '$LOCAL_NODE' não pertence à topologia. Use --no NOME (ex.: --no R4-Monitor)." >&2; exit 2
+  fi
+  TARGETS=("$LOCAL_NODE")
+  echo "Modo nó — nó: $LOCAL_NODE"
+fi
+echo "PC-Intruso esperado: $INTRUSO_ESPERADO"
+echo "Data: $(date '+%Y-%m-%d %H:%M:%S')"
+
+# ------------------------------ Verificações --------------------------------
+check_reachable() {
+  local node="$1"
+  if [ "$MODE" = "vm" ] && [ ! -S "$SESS/$node" ]; then
+    fail "nó $node não encontrado na sessão ($SESS/$node)"; return 1
+  fi
+  return 0
+}
+
+check_addrs() {
+  local node="$1" pair ifc want out
+  for pair in ${ADDRS[$node]}; do
+    ifc="${pair%%=*}"; want="${pair#*=}"
+    out=$(run_on "$node" ip -4 -o addr show dev "$ifc" 2>/dev/null || true)
+    if grep -qw "inet $want" <<<"$out"; then
+      ok "$ifc tem $want"
+    else
+      fail "$ifc devia ter $want (obtido: $(awk '{print $4}' <<<"$out" | tr '\n' ' '))"
+    fi
+    if grep -q 'state DOWN' <<<"$(run_on "$node" ip -o link show dev "$ifc" 2>/dev/null || true)"; then
+      fail "$ifc está DOWN"
+    fi
+  done
+}
+
+check_forwarding() {
+  local node="$1" v
+  v=$(run_on "$node" cat /proc/sys/net/ipv4/ip_forward 2>/dev/null || echo "?")
+  if [ "$v" = "1" ]; then ok "ip_forward=1"; else fail "ip_forward=$v (devia ser 1)"; fi
+}
+
+check_default_route() {
+  local node="$1" want="${DEFAULT_GW[$1]}" out
+  out=$(run_on "$node" ip -4 route show default 2>/dev/null || true)
+  if grep -qw "via $want" <<<"$out"; then
+    ok "rota por omissão via $want"
+  else
+    fail "rota por omissão devia ser via $want (obtido: ${out:-nenhuma})"
+  fi
+}
+
+check_router_routes() {
+  local node="$1" net out proto
+  for net in "${SUBNETS[@]}"; do
+    out=$(run_on "$node" ip -4 route show "$net" 2>/dev/null || true)
+    if [ -n "$out" ]; then
+      proto=$(grep -o 'proto [a-z0-9]*' <<<"$out" | head -1 || true)
+      ok "rota para $net (${proto:-sem proto})"
+    else
+      fail "sem rota para $net (OSPF ainda não convergiu?)"
+    fi
+  done
+}
+
+check_next_hop() {
+  local node="$1" dst="$2" want="$3" label="$4" out
+  out=$(run_on "$node" ip -4 route get "$dst" 2>/dev/null | head -1 || true)
+  if [[ "$want" == via* ]]; then
+    if grep -qw "$want" <<<"$out"; then ok "$label: $want"; else fail "$label: esperado '$want', obtido '$out'"; fi
+  else
+    # ligação direta: tem de sair pela interface indicada e sem 'via'
+    if grep -qw "$want" <<<"$out" && ! grep -q ' via ' <<<"$out"; then
+      ok "$label: direto ($want)"
+    else
+      fail "$label: esperado direto '$want', obtido '$out'"
+    fi
+  fi
+}
+
+check_ospf() {
+  local node="$1" want="${OSPF_NEIGH[$1]}" out n
+  if ! out=$(run_on "$node" vtysh -c "show ip ospf neighbor" 2>/dev/null); then
+    warn "vtysh indisponível — vizinhos OSPF não verificados (as rotas acima bastam)"
+    return
+  fi
+  n=$(grep -c 'Full' <<<"$out" || true)
+  if [ "$n" -ge "$want" ]; then ok "OSPF: $n vizinho(s) Full (esperado $want)"
+  else fail "OSPF: $n vizinho(s) Full (esperado $want)"; fi
+}
+
+# ping; devolve 0 se houve respostas. Escreve um resumo em PING_SUMMARY.
+PING_SUMMARY=""
+do_ping() {
+  local node="$1" dst="$2" out loss rtt
+  out=$(run_on "$node" ping -n -q -c "$PING_COUNT" -W "$PING_TIMEOUT" "$dst" 2>&1 || true)
+  loss=$(grep -o '[0-9.]*% packet loss' <<<"$out" | head -1 || true)
+  rtt=$(grep -o '= [0-9./]* ms' <<<"$out" | awk -F'[ /]' '{print $3}' || true)
+  loss="${loss%% packet loss}"
+  PING_SUMMARY="perda ${loss:-?}${rtt:+, RTT médio $rtt ms}"
+  [ -n "$loss" ] && [ "${loss%\%}" != "100" ]
+}
+
+check_ping_pc() {
+  local node="$1"
+  if [ "$node" = "$INTRUSO" ] && [ "$INTRUSO_ESPERADO" = "bloqueado" ]; then
+    if do_ping "$node" "$SERVIDOR_IP"; then
+      fail "ping $SERVIDOR_IP devia estar bloqueado pela firewall ($PING_SUMMARY)"
+    else
+      ok "ping $SERVIDOR_IP bloqueado, como esperado ($PING_SUMMARY)"
+    fi
+  else
+    if do_ping "$node" "$SERVIDOR_IP"; then
+      ok "ping $SERVIDOR_IP ($PING_SUMMARY)"
+    else
+      fail "ping $SERVIDOR_IP sem resposta ($PING_SUMMARY)"
+    fi
+  fi
+}
+
+check_ping_servidor() {
+  if do_ping Servidor "$VOIP_IP"; then ok "ping $VOIP_IP ($PING_SUMMARY)"
+  else fail "ping $VOIP_IP sem resposta ($PING_SUMMARY)"; fi
+}
+
+check_bottleneck() {
+  local out host_out devs
+  out=$(run_on "$BOTTLENECK_NODE" tc qdisc show dev "$BOTTLENECK_IFACE" 2>/dev/null || true)
+  info "tc qdisc show dev $BOTTLENECK_IFACE ($BOTTLENECK_NODE):"
+  sed 's/^/            /' <<<"${out:-(vazio)}"
+  if grep -Eq "$BOTTLENECK_RATE_RE" <<<"$out"; then
+    ok "limite de 10 Mbit/s presente em $BOTTLENECK_NODE $BOTTLENECK_IFACE"
+    return
+  fi
+  # Algumas versões do CORE aplicam o limite na veth do lado do host (namespace
+  # principal da VM) e não dentro do nó. No modo VM procura-se lá também.
+  if [ "$MODE" = "vm" ]; then
+    host_out=$(tc qdisc show 2>/dev/null || true)
+    devs=$(grep -E "$BOTTLENECK_RATE_RE" <<<"$host_out" | grep -o 'dev [^ ]*' | sort -u | tr '\n' ' ' || true)
+    if [ -n "$devs" ]; then
+      ok "limite de 10 Mbit/s aplicado pelo CORE no lado do host: $devs"
+    else
+      fail "limite de 10 Mbit/s não encontrado nem no nó nem no host (verificar bandwidth do link l9)"
+    fi
+  else
+    warn "limite não visível dentro do nó; o CORE pode aplicá-lo na veth do host — confirmar na VM com: tc qdisc show | grep -E '10Mbit'"
+  fi
+}
+
+check_policer_qdisc() {
+  local out
+  out=$(run_on "$POLICER_NODE" tc qdisc show dev "$POLICER_IFACE" 2>/dev/null || true)
+  info "tc qdisc show dev $POLICER_IFACE ($POLICER_NODE) — informativo (shaper do passo 13):"
+  sed 's/^/            /' <<<"${out:-(vazio)}"
+}
+
+# ------------------------------ Execução ------------------------------------
+for node in "${TARGETS[@]}"; do
+  echo
+  echo "=== $node ==="
+  check_reachable "$node" || continue
+  check_addrs "$node"
+  if in_list "$node" "${ROUTERS[@]}"; then
+    check_forwarding "$node"
+    check_router_routes "$node"
+    check_next_hop "$node" "$SERVIDOR_IP" "${NH_TO_SERVIDOR[$node]}" "próximo salto para $SERVIDOR_IP"
+    check_next_hop "$node" "$VOIP_IP"     "${NH_TO_PCS[$node]}"      "próximo salto para $VOIP_IP"
+    check_ospf "$node"
+    if [ "$node" = "$BOTTLENECK_NODE" ]; then check_bottleneck; fi
+    if [ "$node" = "$POLICER_NODE" ]; then check_policer_qdisc; fi
+  else
+    check_default_route "$node"
+    if in_list "$node" "${PCS[@]}"; then
+      check_ping_pc "$node"
+    else
+      check_ping_servidor
+    fi
+  fi
+done
+
+echo
+echo "=== Resumo: $N_OK OK, $N_FAIL FALHA, $N_WARN AVISO ==="
+[ "$N_FAIL" -eq 0 ]
