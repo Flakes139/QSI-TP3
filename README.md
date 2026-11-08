@@ -9,10 +9,8 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 
 ## Ambiente
 
-
-
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
-- **Versão do CORE:** _por registar_
+- **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó.
 - **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), Prometheus/Grafana (monitorização).
 
 ## Topologia
@@ -49,8 +47,10 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Topologia de cenário 1 (`.imn` e `.xml`)
 - [x] Gargalo de 10 Mbit/s e reordenação da cadeia (Firewall → Classifier → Policer → Monitor)
 - [x] `ESTADO.md` com o plano passo a passo e o agente `tp3-executor` (`.claude/agents/`)
-- [x] Script de verificação de conectividade (`scripts/check_connectivity.sh`)
-- [ ] Conectividade validada na VM
+- [x] Script de verificação de conectividade (`scripts/check_connectivity.sh`), com gravação automática do resultado
+- [x] Conectividade validada na VM: 60 OK, 0 FALHA (`experiments/connectivity/check_20261108_155239.txt`)
+- [x] Limite de 10 Mbit/s presente no link R4–SW2
+- [ ] Gargalo validado com iperf3 nos dois sentidos
 - [ ] Scripts de tráfego e baseline sem QoS
 - [ ] Proposta (semana 3)
 
@@ -64,10 +64,12 @@ ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs (passo 4)
 sh/run.sh                  lançador de tráfego do grupo via vcmd (usa servidor.sh, bulk.sh, video.sh, voip.sh, ainda fora do repo)
+experiments/
+  connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt)
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `experiments/`, `analysis/`, `docs/`.
+Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `analysis/`, `docs/`.
 
 ## Como usar
 
@@ -82,9 +84,16 @@ Esperar cerca de 40 s depois do Start, para o OSPF convergir. Depois, num termin
 sudo bash scripts/check_connectivity.sh               # todos os nós, via vcmd
 sudo bash scripts/check_connectivity.sh --firewall    # depois da VNF firewall: espera o PC-Intruso bloqueado
 sudo bash scripts/check_connectivity.sh --sessao /tmp/pycore.1   # escolher a sessão
+sudo bash scripts/check_connectivity.sh --no-save     # só no ecrã, sem gravar ficheiro
 ```
 
-Se o `vcmd` não existir, abrir o terminal de um nó no CORE e correr `bash <repo>/scripts/check_connectivity.sh --local`, que verifica só esse nó. O script mostra uma linha `[OK]`, `[FALHA]` ou `[AVISO]` por verificação e sai com código 0 se não houver falhas. Para guardar evidência, redirecionar a saída para `experiments/connectivity/` com `tee`.
+O script mostra uma linha `[OK]`, `[FALHA]` ou `[AVISO]` por verificação e sai com código 0 se não houver falhas. Cada execução grava o mesmo output em `experiments/connectivity/check_<AAAAMMDD_HHMMSS>.txt`, seja qual for o diretório atual, e imprime o caminho no fim. O ficheiro fica com o dono do utilizador que chamou o `sudo`. Basta fazer commit desse ficheiro como evidência.
+
+Para verificar um único nó, abrir o terminal desse nó no CORE e correr `bash <repo>/scripts/check_connectivity.sh --local`.
+
+### Validar o gargalo (passo 4a)
+
+No terminal do Servidor, `iperf3 -s`. No terminal do PC-Bulk, `iperf3 -c 10.0.2.10 -t 10` e depois `iperf3 -c 10.0.2.10 -t 10 -R`. Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s. Se não ficarem, seguir as notas do passo 4a no [ESTADO.md](ESTADO.md).
 
 ## Agente `tp3-executor`
 

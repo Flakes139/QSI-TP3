@@ -15,8 +15,9 @@
 #
 # Onde corre / como se executa (dois modos):
 #
-#   a) Modo VM (recomendado) — num terminal normal da VM, FORA dos nós, com a
-#      sessão do CORE em Start. Usa `vcmd` para executar comandos em cada nó:
+#   a) Modo VM (recomendado; validado no CORE 7.5.2) — num terminal normal da
+#      VM, FORA dos nós, com a sessão do CORE em Start. Usa `vcmd` para
+#      executar comandos em cada nó:
 #          sudo bash scripts/check_connectivity.sh
 #          sudo bash scripts/check_connectivity.sh --sessao /tmp/pycore.1
 #          sudo bash scripts/check_connectivity.sh --firewall   # após o passo 11
@@ -24,18 +25,24 @@
 #   b) Modo nó — dentro do terminal de UM nó do CORE (duplo clique no nó).
 #      Só corre as verificações desse nó (identificado pelo hostname):
 #          bash /caminho/para/QSI-TP3/scripts/check_connectivity.sh --local
-#      Use este modo se `vcmd` não existir na sua versão do CORE.
+#      Alternativa para verificar um nó isolado (o modo VM é o normal).
 #
 # Opções:
 #   --local           modo nó (só o nó atual)
 #   --no NOME         em modo nó, força o nome do nó (em vez de `hostname`)
 #   --sessao DIR      diretório da sessão CORE (por omissão: o /tmp/pycore.* mais recente)
 #   --firewall        espera que o PC-Intruso NÃO chegue ao Servidor (VNF R1 ativa)
+#   --no-save         não grava o output em ficheiro (só no ecrã)
 #   -h | --help       esta ajuda
 #
-# Código de saída: 0 se não houver nenhum FALHA, 1 caso contrário.
-# Para guardar evidência:
-#   sudo bash scripts/check_connectivity.sh | tee experiments/connectivity/check_$(date +%Y%m%d_%H%M%S).txt
+# Evidência: cada execução grava automaticamente o output (o mesmo do ecrã)
+# em <raiz do repo>/experiments/connectivity/check_<AAAAMMDD_HHMMSS>.txt.
+# A raiz é obtida a partir da localização deste script, não do diretório
+# atual. A pasta é criada se não existir; com sudo, o ficheiro e a pasta
+# passam a pertencer a $SUDO_USER. O caminho do ficheiro é impresso no fim.
+#
+# Código de saída: 0 se não houver nenhum FALHA, 1 caso contrário, 2 em erro
+# de utilização ou de ambiente. A gravação não altera o código de saída.
 #
 # Nota: o OSPF demora ~30-40 s a convergir depois do Start; se as rotas
 # falharem logo a seguir ao arranque, espere e volte a correr.
@@ -105,8 +112,10 @@ MODE="vm"
 LOCAL_NODE=""
 SESS=""
 INTRUSO_ESPERADO="alcanca"   # "alcanca" (sem firewall) ou "bloqueado" (com firewall)
+SAVE=1                       # 1 = gravar output em experiments/connectivity/
 
-usage() { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; }
+# Ajuda = bloco de comentário do cabeçalho (entre as duas linhas de '=')
+usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -114,10 +123,54 @@ while [ $# -gt 0 ]; do
     --no)       LOCAL_NODE="${2:?falta o nome do nó}"; shift 2 ;;
     --sessao)   SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
     --firewall) INTRUSO_ESPERADO="bloqueado"; shift ;;
+    --no-save)  SAVE=0; shift ;;
     -h|--help)  usage; exit 0 ;;
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+# --------------------------- Gravação do output -----------------------------
+# Raiz do repositório = pasta-mãe de scripts/, resolvida pela localização do
+# script (funciona seja qual for o diretório atual).
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+LOG_DIR="$REPO_ROOT/experiments/connectivity"
+LOG=""
+TEE_PID=""
+
+# Corre sempre à saída (sucesso, FALHA ou erro): imprime o caminho, fecha o
+# pipe para o tee, espera que ele acabe de escrever, corrige o dono dos
+# ficheiros e sai com o código de saída original.
+finish() {
+  local rc=$? grp
+  set +e
+  echo
+  echo "Output gravado em: $LOG"
+  exec 1>&3 2>&4 3>&- 4>&-          # repõe o ecrã; o tee recebe EOF
+  [ -n "$TEE_PID" ] && wait "$TEE_PID" 2>/dev/null
+  if [ -n "${SUDO_USER:-}" ] && [ "$EUID" -eq 0 ]; then
+    grp="$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")"
+    chown "$SUDO_USER:$grp" "$LOG" "$LOG_DIR" 2>/dev/null
+    # experiments/ também, se tiver sido criada agora como root
+    if [ "$(stat -c %u "$REPO_ROOT/experiments" 2>/dev/null)" = "0" ]; then
+      chown "$SUDO_USER:$grp" "$REPO_ROOT/experiments" 2>/dev/null
+    fi
+  fi
+  exit "$rc"
+}
+
+if [ "$SAVE" -eq 1 ]; then
+  CAND="$LOG_DIR/check_$(date +%Y%m%d_%H%M%S).txt"
+  if mkdir -p "$LOG_DIR" 2>/dev/null && : >>"$CAND" 2>/dev/null; then
+    LOG="$CAND"
+    exec 3>&1 4>&2                  # guarda o ecrã original
+    exec > >(tee -a "$LOG") 2>&1    # daqui em diante: ecrã + ficheiro
+    TEE_PID=$!
+    trap finish EXIT
+  else
+    echo "[AVISO] sem permissão de escrita em $LOG_DIR; o output não será gravado." >&2
+  fi
+fi
 
 N_OK=0; N_FAIL=0; N_WARN=0
 ok()   { N_OK=$((N_OK + 1));     printf '  [OK]    %s\n' "$*"; }
@@ -333,4 +386,4 @@ done
 
 echo
 echo "=== Resumo: $N_OK OK, $N_FAIL FALHA, $N_WARN AVISO ==="
-[ "$N_FAIL" -eq 0 ]
+if [ "$N_FAIL" -eq 0 ]; then exit 0; else exit 1; fi
