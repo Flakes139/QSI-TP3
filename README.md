@@ -9,6 +9,8 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 
 ## Ambiente
 
+
+
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
 - **Versão do CORE:** _por registar_
 - **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), Prometheus/Grafana (monitorização).
