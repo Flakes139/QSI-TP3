@@ -52,7 +52,7 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Limite de 10 Mbit/s presente no link R4–SW2
 - [ ] Gargalo validado com iperf3 nos dois sentidos
 - [ ] Scripts de tráfego e baseline sem QoS
-- [ ] Proposta (semana 3)
+- [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), por rever e submeter
 
 Os passos seguintes e o estado de cada um estão em [ESTADO.md](ESTADO.md).
 
@@ -66,10 +66,12 @@ scripts/
 sh/run.sh                  lançador de tráfego do grupo via vcmd (usa servidor.sh, bulk.sh, video.sh, voip.sh, ainda fora do repo)
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt)
+docs/
+  proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `analysis/`, `docs/`.
+Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `analysis/`.
 
 ## Como usar
 

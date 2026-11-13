@@ -36,7 +36,7 @@ Este ficheiro é a **fonte de verdade** do progresso. Lido e atualizado pelo age
 | 6 | Script de experiência baseline (sem QoS), recolha em JSON | Agente | [ ] | [ ] | `experiments/baseline/`. Os resultados só são válidos depois do passo 4a |
 | 7 | Executar baseline na VM e guardar resultados no repo | VM | [ ] | [ ] | Depende de 4, 4a, 5 e 6 |
 | 8 | Script de análise: JSON iperf3 → CSV + gráficos (jitter, perda, throughput por classe) | Agente | [ ] | [ ] | `analysis/` |
-| 9 | Rascunho da proposta (2–3 pág.): diagrama, aspetos QoS, ferramentas, Gantt, resultados baseline | Agente | [ ] | n/a | `docs/proposta.md`; Grupo revê e exporta para PDF |
+| 9 | Proposta (2–3 pág.): diagrama, aspetos QoS, ferramentas, Gantt | Agente | [x] | n/a | `docs/proposta.typ` (Typst). Compilar: `typst compile docs/proposta.typ`. Sem resultados de baseline (passos 4a–7 por fazer): a proposta descreve o estado atual e o risco do gargalo. Topologia e Gantt são imagens a colocar em `docs/img/topologia.png` e `docs/img/gantt.png`. Compila (Typst 0.15.1) em 3 páginas com imagens provisórias. Falta preencher os nomes do grupo |
 | 10 | Rever e submeter proposta (PDF) | Grupo | [ ] | n/a | Prazo: semana 3 |
 
 ### Fase 2 — Implementação das VNFs (semanas 3–4)
@@ -77,3 +77,5 @@ Este ficheiro é a **fonte de verdade** do progresso. Lido e atualizado pelo age
 | 2026-11-07 | 4 | `scripts/check_connectivity.sh`: verifica IPs, ip_forward, rotas OSPF, próximo salto ao longo da cadeia, vizinhos OSPF, pings PCs → Servidor e limite de 10 Mbit/s no l9 (modo VM via `vcmd` ou modo nó `--local`). Só verificado com `bash -n`, falta teste na VM | tp3-executor |
 | 2026-11-08 | 1, 2, 3, 4 | Teste na VM (CORE 7.5.2): `sudo bash scripts/check_connectivity.sh` sem erros, `Resumo: 60 OK, 0 FALHA, 0 AVISO`; limite de 10 Mbit/s encontrado na veth do host `veth8.1.9b` (R4 `eth1` com `qdisc noqueue`). Evidência em `experiments/connectivity/check_20261108_155239.txt` | Grupo |
 | 2026-11-08 | 1–4, 4a | `check_connectivity.sh` passa a gravar o output em `experiments/connectivity/check_<AAAAMMDD_HHMMSS>.txt` (pasta resolvida a partir do script, código de saída preservado, `chown` para `$SUDO_USER`, opção `--no-save`); verificado com `bash -n` e com um teste local em Windows dos códigos de saída 1 e 2 e da igualdade ecrã/ficheiro, ainda sem teste na VM. Passos 1, 2 e 4 marcados testados, passo 3 só para a presença do limite. Criado o passo 4a (iperf3 nos dois sentidos), que bloqueia a baseline. Versão do CORE registada no README | tp3-executor |
+| 2026-11-13 | 9 | Proposta da Fase 1 escrita em Typst (`docs/proposta.typ`): objetivo, topologia, cadeia de VNFs, classes de tráfego, metodologia, estado atual, Gantt S1–S7 e referências | Claude |
+| 2026-11-13 | 9 | Diagrama da topologia e Gantt da proposta passam a imagens (`docs/img/`); tabelas alinhadas à esquerda. Compilação verificada com Typst 0.15.1 | Claude |
