@@ -27,8 +27,8 @@ PC-Intruso 10.0.1.13 ─┘        10.0.1.1     10.0.12.0/24    10.0.23.0/24  10
 
 | Nó | Papel (VNF) | Interfaces |
 |---|---|---|
-| R1-Firewall | Controlo de acesso: bloqueia o PC-Intruso e tráfego não autorizado | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
-| R2-Classifier | Classificação: marca DSCP (VoIP → EF, Vídeo → AF41, Bulk → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
+| R1-Firewall | Controlo de acesso pelo emissor: aceita só tráfego para 10.0.2.10 em 5201/udp, 5202/udp e 5203/tcp (mais respostas por estado) e ping dos PCs legítimos com limite de taxa; identifica o PC-Intruso (10.0.1.13) pela origem e pelos serviços não autorizados (ex.: 22/tcp, 80/tcp); descarta e regista o resto | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
+| R2-Classifier | Classificação pelo destino: marca DSCP por IP de destino + protocolo + porta (udp/5201 VoIP → EF, udp/5202 Vídeo → AF41, tcp/5203 Bulk e restante → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
 | R3-Policer | Policiamento (token bucket) e escalonamento por prioridade (`tc htb`) na eth1 | eth0 10.0.23.3/24 · eth1 10.0.34.3/24 |
 | R4-Monitor | Monitorização: recolha e exportação de métricas | eth0 10.0.34.4/24 · eth1 10.0.2.1/24 |
 | Servidor | Destino de todo o tráfego (servidores iperf3) | eth0 10.0.2.10/24 |
@@ -38,6 +38,8 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 ### Decisões de desenho
 
 - **A firewall vem antes do classificador.** O tráfego do intruso é descartado logo à entrada e não gasta recursos das VNFs seguintes.
+- **Classificação pelo destino.** O R2 marca o DSCP pelo serviço de destino (IP de destino + protocolo + porta), porque na Internet é o serviço que define a classe, não o IP de quem envia. O R3 lê só o DSCP e nunca olha para IPs; os IPs dos PCs servem só para gerar tráfego e para as medições.
+- **Intruso identificado pela origem.** A exceção é o controlo de acesso: o R1 olha para o emissor (10.0.1.13) e para os serviços não autorizados que tenta usar, porque decidir quem pode entrar na rede é uma questão de quem envia. A proposta entregue ainda descreve classificação por origem; a mudança é explicada no relatório de progresso.
 - **Gargalo no link R4–SW2 (10 Mbit/s).** Sem congestionamento a QoS não tem efeito mensurável. O gargalo fica numa interface diferente daquela onde o R3 aplica o `tc`, para que a qdisc do CORE e a do policer não entrem em conflito. O R3 molda o tráfego ligeiramente abaixo do gargalo (cerca de 9,5 Mbit/s), por isso a fila forma-se no R3, onde as prioridades são controladas.
 
 ## O que está feito
@@ -52,7 +54,10 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Limite de 10 Mbit/s presente no link R4–SW2
 - [ ] Gargalo validado com iperf3 nos dois sentidos
 - [ ] Scripts de tráfego e baseline sem QoS
-- [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), por rever e submeter
+- [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
+- [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
+
+Extensão futura (bónus, ainda não implementada): classificação por aprendizagem automática, treinada com as métricas por fluxo recolhidas no R4 (passo F1 no [ESTADO.md](ESTADO.md)).
 
 Os passos seguintes e o estado de cada um estão em [ESTADO.md](ESTADO.md).
 
@@ -63,11 +68,14 @@ tp3_topologia.imn / .xml   topologia CORE
 ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs (passo 4)
-sh/run.sh                  lançador de tráfego do grupo via vcmd (usa servidor.sh, bulk.sh, video.sh, voip.sh, ainda fora do repo)
+sh/run.sh                  lançador de tráfego do grupo via vcmd; no passo 5 passa para traffic/run.sh, com servidor.sh,
+                           bulk.sh, video.sh, voip.sh (ainda fora do repo) e resultados em experiments/ em vez de sh/saida/
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt)
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
+  img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
+                           foi compilado online, por isso a compilação local falha sem ela
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
