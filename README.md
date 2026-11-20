@@ -10,7 +10,8 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 ## Ambiente
 
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
-- **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó.
+- **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó, e só limita um sentido (ver "Gargalo").
+- **Repositório na VM:** `/home/core/qsi`. Os comandos abaixo usam este caminho absoluto, porque o terminal de um nó do CORE não abre na raiz do repositório.
 - **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
 
 ## Topologia
@@ -40,7 +41,7 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - **A firewall vem antes do classificador.** O tráfego do intruso é descartado logo à entrada e não gasta recursos das VNFs seguintes.
 - **Classificação pelo destino.** O R2 marca o DSCP pelo serviço de destino (IP de destino + protocolo + porta), porque na Internet é o serviço que define a classe, não o IP de quem envia. O R3 lê só o DSCP e nunca olha para IPs; os IPs dos PCs servem só para gerar tráfego e para as medições.
 - **Intruso identificado pela origem.** A exceção é o controlo de acesso: o R1 olha para o emissor (10.0.1.13) e para os serviços não autorizados que tenta usar, porque decidir quem pode entrar na rede é uma questão de quem envia. A proposta entregue ainda descreve classificação por origem; a mudança é explicada no relatório de progresso.
-- **Gargalo no link R4–SW2 (10 Mbit/s).** Sem congestionamento a QoS não tem efeito mensurável. O gargalo fica numa interface diferente daquela onde o R3 aplica o `tc`, para que a qdisc do CORE e a do policer não entrem em conflito. O R3 molda o tráfego ligeiramente abaixo do gargalo (cerca de 9,5 Mbit/s), por isso a fila forma-se no R3, onde as prioridades são controladas.
+- **Gargalo no link R4–SW2 (10 Mbit/s).** Sem congestionamento a QoS não tem efeito mensurável. O limite do CORE no l9 só atua no sentido Servidor → clientes, por isso o sentido clientes → Servidor (o do tráfego de QoS) é limitado por um `tc tbf` de 10 Mbit/s na saída da eth1 do R4, aplicado por `scripts/bottleneck.sh` depois de cada Start. O gargalo fica numa interface diferente daquela onde o R3 aplica o `tc`, para que as qdiscs do gargalo e a do policer não entrem em conflito. O R3 molda o tráfego ligeiramente abaixo do gargalo (cerca de 9,5 Mbit/s), por isso a fila forma-se no R3, onde as prioridades são controladas.
 
 ## O que está feito
 
@@ -52,7 +53,9 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Script de verificação de conectividade (`scripts/check_connectivity.sh`), com gravação automática do resultado
 - [x] Conectividade validada na VM: 60 OK, 0 FALHA (`experiments/connectivity/check_20261108_155239.txt`)
 - [x] Limite de 10 Mbit/s presente no link R4–SW2
-- [ ] Gargalo validado com iperf3 nos dois sentidos
+- [x] Gargalo testado com iperf3 (passo 4a): o limite do CORE só atua no sentido Servidor → clientes (9,61 Mbit/s); clientes → Servidor deu 654 Mbit/s (`experiments/connectivity/iperf_up.txt`, `iperf_down.txt`)
+- [x] Mitigação: tbf de 10 Mbit/s na eth1 do R4 (`scripts/bottleneck.sh`), verificado pelo `check_connectivity.sh`
+- [ ] Gargalo validado com iperf3 nos dois sentidos com o tbf (reteste do passo 4a)
 - [ ] Scripts de tráfego e baseline sem QoS
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
@@ -69,11 +72,13 @@ Os passos seguintes e o estado de cada um estão em [ESTADO.md](ESTADO.md).
 tp3_topologia.imn / .xml   topologia CORE
 ESTADO.md                  plano e estado de cada passo
 scripts/
-  check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs (passo 4)
+  check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs do gargalo (passo 4)
+  bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
 sh/run.sh                  lançador de tráfego do grupo via vcmd; no passo 5 passa para traffic/run.sh, com servidor.sh,
                            bulk.sh, video.sh, voip.sh (ainda fora do repo) e resultados em experiments/ em vez de sh/saida/
 experiments/
-  connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt)
+  connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt) e dos testes
+                           iperf3 do gargalo (iperf_up.txt, iperf_down.txt; com o tbf: iperf_*_tbf.txt)
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
@@ -85,27 +90,54 @@ Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`,
 
 ## Como usar
 
-1. Na VM, abrir `tp3_topologia.xml` (ou `.imn`) no CORE e arrancar a sessão.
-2. Seguir os passos em [ESTADO.md](ESTADO.md). As instruções de execução de cada script vão sendo acrescentadas aqui.
+Ordem depois de abrir a topologia:
+
+1. Na VM, abrir `tp3_topologia.xml` (ou `.imn`) no CORE e carregar em Start.
+2. Esperar cerca de 40 s, para o OSPF convergir.
+3. Aplicar o gargalo: `sudo bash /home/core/qsi/scripts/bottleneck.sh` (não persiste entre sessões).
+4. Verificar: `sudo bash /home/core/qsi/scripts/check_connectivity.sh`.
+5. Seguir os passos em [ESTADO.md](ESTADO.md). As instruções de execução de cada script vão sendo acrescentadas aqui.
+
+### Gargalo de 10 Mbit/s
+
+O `bandwidth` do link l9 no CORE só limita o sentido Servidor → clientes. O `bottleneck.sh` limita o outro sentido com `tc tbf rate 10mbit burst 15k latency 100ms` na saída da eth1 do R4-Monitor. O `latency 100ms` define o tamanho da fila, que tem de ser grande para a latência do VoIP piorar na baseline. A qdisc desaparece com o Stop, por isso é preciso voltar a aplicá-la depois de cada Start. Num terminal da VM, fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/scripts/bottleneck.sh                  # aplicar (idempotente)
+sudo bash /home/core/qsi/scripts/bottleneck.sh --show           # tc -s qdisc show dev eth1 no R4
+sudo bash /home/core/qsi/scripts/bottleneck.sh --off            # remover
+sudo bash /home/core/qsi/scripts/bottleneck.sh --sessao /tmp/pycore.1   # escolher a sessão
+```
+
+No terminal do nó R4-Monitor: `bash /home/core/qsi/scripts/bottleneck.sh --local` (aceita `--off` e `--show`). Noutro nó, o script recusa correr.
 
 ### Verificar a conectividade
 
-Esperar cerca de 40 s depois do Start, para o OSPF convergir. Depois, num terminal da VM fora dos nós, na raiz do repositório:
+Esperar cerca de 40 s depois do Start, para o OSPF convergir, e aplicar o gargalo. Depois, num terminal da VM fora dos nós:
 
 ```bash
-sudo bash scripts/check_connectivity.sh               # todos os nós, via vcmd
-sudo bash scripts/check_connectivity.sh --firewall    # depois da VNF firewall: espera o PC-Intruso bloqueado
-sudo bash scripts/check_connectivity.sh --sessao /tmp/pycore.1   # escolher a sessão
-sudo bash scripts/check_connectivity.sh --no-save     # só no ecrã, sem gravar ficheiro
+sudo bash /home/core/qsi/scripts/check_connectivity.sh               # todos os nós, via vcmd
+sudo bash /home/core/qsi/scripts/check_connectivity.sh --firewall    # depois da VNF firewall: espera o PC-Intruso bloqueado
+sudo bash /home/core/qsi/scripts/check_connectivity.sh --sessao /tmp/pycore.1   # escolher a sessão
+sudo bash /home/core/qsi/scripts/check_connectivity.sh --no-save     # só no ecrã, sem gravar ficheiro
 ```
+
+O gargalo é verificado nos dois sentidos: o tbf na eth1 do R4 (`[AVISO]` se faltar, com a dica de correr o `bottleneck.sh`) e o limite do CORE na veth do host (`[FALHA]` se faltar).
 
 O script mostra uma linha `[OK]`, `[FALHA]` ou `[AVISO]` por verificação e sai com código 0 se não houver falhas. Cada execução grava o mesmo output em `experiments/connectivity/check_<AAAAMMDD_HHMMSS>.txt`, seja qual for o diretório atual, e imprime o caminho no fim. O ficheiro fica com o dono do utilizador que chamou o `sudo`. Basta fazer commit desse ficheiro como evidência.
 
-Para verificar um único nó, abrir o terminal desse nó no CORE e correr `bash <repo>/scripts/check_connectivity.sh --local`.
+Para verificar um único nó, abrir o terminal desse nó no CORE e correr `bash /home/core/qsi/scripts/check_connectivity.sh --local`.
 
 ### Validar o gargalo (passo 4a)
 
-No terminal do Servidor, `iperf3 -s`. No terminal do PC-Bulk, `iperf3 -c 10.0.2.10 -t 10` e depois `iperf3 -c 10.0.2.10 -t 10 -R`. Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s. Se não ficarem, seguir as notas do passo 4a no [ESTADO.md](ESTADO.md).
+Com o gargalo aplicado, no terminal do Servidor `iperf3 -s`, e no terminal do PC-Bulk:
+
+```bash
+iperf3 -c 10.0.2.10 -t 10    | tee /home/core/qsi/experiments/connectivity/iperf_up_tbf.txt
+iperf3 -c 10.0.2.10 -t 10 -R | tee /home/core/qsi/experiments/connectivity/iperf_down_tbf.txt
+```
+
+Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver`. Os ficheiros ficam com dono root; na VM, `sudo chown core:core /home/core/qsi/experiments/connectivity/*.txt` antes do commit.
 
 ## Agente `tp3-executor`
 

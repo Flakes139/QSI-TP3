@@ -10,8 +10,11 @@
 #      R1 -> R2 -> R3 -> R4 nos dois sentidos;
 #   4. vizinhos OSPF em estado Full (via vtysh, se existir);
 #   5. ping de todos os PCs ao Servidor (e do Servidor ao PC-VoIP);
-#   6. qdiscs: limite de 10 Mbit/s no link l9 (R4-Monitor eth1 <-> SW2) e
-#      qdisc atual da R3-Policer eth1 (informativo).
+#   6. qdiscs do gargalo de 10 Mbit/s no link l9 (R4-Monitor eth1 <-> SW2)
+#      nos dois sentidos: tbf na saída da eth1 do R4 (clientes -> Servidor,
+#      aplicado por scripts/bottleneck.sh; AVISO se faltar) e limite do CORE
+#      na veth do host (Servidor -> clientes); qdisc atual da R3-Policer eth1
+#      (informativo).
 #
 # Onde corre / como se executa (dois modos):
 #
@@ -61,6 +64,7 @@ PING_TIMEOUT=2               # segundos por resposta
 BOTTLENECK_NODE="R4-Monitor"
 BOTTLENECK_IFACE="eth1"
 BOTTLENECK_RATE_RE='rate (10Mbit|10000Kbit|10000000bit)([^0-9]|$)'
+BOTTLENECK_TBF_RE='^qdisc tbf [0-9a-f]*: root'   # tbf de scripts/bottleneck.sh
 POLICER_NODE="R3-Policer"
 POLICER_IFACE="eth1"
 
@@ -329,27 +333,33 @@ check_ping_servidor() {
   else fail "ping $VOIP_IP sem resposta ($PING_SUMMARY)"; fi
 }
 
+# Gargalo nos dois sentidos (passo 4a):
+#   - clientes -> Servidor: tbf de 10 Mbit/s na saída da eth1 do R4, aplicado
+#     por scripts/bottleneck.sh depois do Start (AVISO se faltar);
+#   - Servidor -> clientes: limite do CORE no l9, na veth do lado do host
+#     (FALHA se faltar; só visível no modo VM).
 check_bottleneck() {
   local out host_out devs
   out=$(run_on "$BOTTLENECK_NODE" tc qdisc show dev "$BOTTLENECK_IFACE" 2>/dev/null || true)
   info "tc qdisc show dev $BOTTLENECK_IFACE ($BOTTLENECK_NODE):"
   sed 's/^/            /' <<<"${out:-(vazio)}"
-  if grep -Eq "$BOTTLENECK_RATE_RE" <<<"$out"; then
-    ok "limite de 10 Mbit/s presente em $BOTTLENECK_NODE $BOTTLENECK_IFACE"
-    return
+  if grep -E "$BOTTLENECK_TBF_RE" <<<"$out" | grep -Eq "$BOTTLENECK_RATE_RE"; then
+    ok "tbf de 10 Mbit/s na saída de $BOTTLENECK_NODE $BOTTLENECK_IFACE (sentido clientes -> Servidor)"
+  else
+    warn "sem tbf de 10 Mbit/s em $BOTTLENECK_NODE $BOTTLENECK_IFACE: o sentido clientes -> Servidor não está limitado — correr na VM: sudo bash $SCRIPT_DIR/bottleneck.sh"
   fi
-  # Algumas versões do CORE aplicam o limite na veth do lado do host (namespace
-  # principal da VM) e não dentro do nó. No modo VM procura-se lá também.
+  # O CORE 7.5.2 aplica o bandwidth do l9 na veth do lado do host (namespace
+  # principal da VM), não dentro do nó. No modo VM procura-se lá.
   if [ "$MODE" = "vm" ]; then
     host_out=$(tc qdisc show 2>/dev/null || true)
     devs=$(grep -E "$BOTTLENECK_RATE_RE" <<<"$host_out" | grep -o 'dev [^ ]*' | sort -u | tr '\n' ' ' || true)
     if [ -n "$devs" ]; then
-      ok "limite de 10 Mbit/s aplicado pelo CORE no lado do host: $devs"
+      ok "limite de 10 Mbit/s aplicado pelo CORE no lado do host: $devs(sentido Servidor -> clientes)"
     else
-      fail "limite de 10 Mbit/s não encontrado nem no nó nem no host (verificar bandwidth do link l9)"
+      fail "limite de 10 Mbit/s do CORE não encontrado no host (sentido Servidor -> clientes; verificar bandwidth do link l9)"
     fi
   else
-    warn "limite não visível dentro do nó; o CORE pode aplicá-lo na veth do host — confirmar na VM com: tc qdisc show | grep -E '10Mbit'"
+    warn "limite do CORE (sentido Servidor -> clientes) não visível dentro do nó — confirmar na VM com: tc qdisc show | grep -E '10Mbit'"
   fi
 }
 
