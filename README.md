@@ -11,7 +11,7 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
 - **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó.
-- **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), Prometheus/Grafana (monitorização).
+- **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
 
 ## Topologia
 
@@ -57,6 +57,8 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
+Planeados a partir dos slides de apresentação (2026-11-20): sonda de RTT por classe (5a), sFlow no R4 (14a), Prometheus e Grafana em Docker (14b) e escalonamento dinâmico (19a).
+
 Extensão futura (bónus, ainda não implementada): classificação por aprendizagem automática, treinada com as métricas por fluxo recolhidas no R4 (passo F1 no [ESTADO.md](ESTADO.md)).
 
 Os passos seguintes e o estado de cada um estão em [ESTADO.md](ESTADO.md).
@@ -79,7 +81,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `analysis/`.
+Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana), `analysis/`.
 
 ## Como usar
 
