@@ -1,0 +1,89 @@
+Modo VM — sessão: /tmp/pycore.38147
+PC-Intruso esperado: alcanca
+Data: 2026-11-20 11:41:11
+
+=== PC-VoIP ===
+  [OK]    eth0 tem 10.0.1.10/24
+  [OK]    rota por omissão via 10.0.1.1
+  [OK]    ping 10.0.2.10 (perda 0%, RTT médio 1.600 ms)
+
+=== PC-Video ===
+  [OK]    eth0 tem 10.0.1.11/24
+  [OK]    rota por omissão via 10.0.1.1
+  [OK]    ping 10.0.2.10 (perda 0%, RTT médio 0.541 ms)
+
+=== PC-Bulk ===
+  [OK]    eth0 tem 10.0.1.12/24
+  [OK]    rota por omissão via 10.0.1.1
+  [OK]    ping 10.0.2.10 (perda 0%, RTT médio 0.684 ms)
+
+=== PC-Intruso ===
+  [OK]    eth0 tem 10.0.1.13/24
+  [OK]    rota por omissão via 10.0.1.1
+  [OK]    ping 10.0.2.10 (perda 0%, RTT médio 0.477 ms)
+
+=== R1-Firewall ===
+  [OK]    eth0 tem 10.0.1.1/24
+  [OK]    eth1 tem 10.0.12.1/24
+  [OK]    ip_forward=1
+  [OK]    rota para 10.0.1.0/24 (proto kernel)
+  [OK]    rota para 10.0.12.0/24 (proto kernel)
+  [OK]    rota para 10.0.23.0/24 (proto zebra)
+  [OK]    rota para 10.0.34.0/24 (proto zebra)
+  [OK]    rota para 10.0.2.0/24 (proto zebra)
+  [OK]    próximo salto para 10.0.2.10: via 10.0.12.2
+  [OK]    próximo salto para 10.0.1.10: direto (dev eth0)
+  [OK]    OSPF: 1 vizinho(s) Full (esperado 1)
+
+=== R2-Classifier ===
+  [OK]    eth0 tem 10.0.12.2/24
+  [OK]    eth1 tem 10.0.23.2/24
+  [OK]    ip_forward=1
+  [OK]    rota para 10.0.1.0/24 (proto zebra)
+  [OK]    rota para 10.0.12.0/24 (proto kernel)
+  [OK]    rota para 10.0.23.0/24 (proto kernel)
+  [OK]    rota para 10.0.34.0/24 (proto zebra)
+  [OK]    rota para 10.0.2.0/24 (proto zebra)
+  [OK]    próximo salto para 10.0.2.10: via 10.0.23.3
+  [OK]    próximo salto para 10.0.1.10: via 10.0.12.1
+  [OK]    OSPF: 2 vizinho(s) Full (esperado 2)
+
+=== R3-Policer ===
+  [OK]    eth0 tem 10.0.23.3/24
+  [OK]    eth1 tem 10.0.34.3/24
+  [OK]    ip_forward=1
+  [OK]    rota para 10.0.1.0/24 (proto zebra)
+  [OK]    rota para 10.0.12.0/24 (proto zebra)
+  [OK]    rota para 10.0.23.0/24 (proto kernel)
+  [OK]    rota para 10.0.34.0/24 (proto kernel)
+  [OK]    rota para 10.0.2.0/24 (proto zebra)
+  [OK]    próximo salto para 10.0.2.10: via 10.0.34.4
+  [OK]    próximo salto para 10.0.1.10: via 10.0.23.2
+  [OK]    OSPF: 2 vizinho(s) Full (esperado 2)
+  [INFO]  tc qdisc show dev eth1 (R3-Policer) — informativo (shaper do passo 13):
+            qdisc noqueue 0: root refcnt 2 
+
+=== R4-Monitor ===
+  [OK]    eth0 tem 10.0.34.4/24
+  [OK]    eth1 tem 10.0.2.1/24
+  [OK]    ip_forward=1
+  [OK]    rota para 10.0.1.0/24 (proto zebra)
+  [OK]    rota para 10.0.12.0/24 (proto zebra)
+  [OK]    rota para 10.0.23.0/24 (proto zebra)
+  [OK]    rota para 10.0.34.0/24 (proto kernel)
+  [OK]    rota para 10.0.2.0/24 (proto kernel)
+  [OK]    próximo salto para 10.0.2.10: direto (dev eth1)
+  [OK]    próximo salto para 10.0.1.10: via 10.0.34.3
+  [OK]    OSPF: 1 vizinho(s) Full (esperado 1)
+  [INFO]  tc qdisc show dev eth1 (R4-Monitor):
+            qdisc noqueue 0: root refcnt 2 
+  [OK]    limite de 10 Mbit/s aplicado pelo CORE no lado do host: dev veth8.1.96 
+
+=== Servidor ===
+  [OK]    eth0 tem 10.0.2.10/24
+  [OK]    rota por omissão via 10.0.2.1
+  [OK]    ping 10.0.1.10 (perda 0%, RTT médio 0.426 ms)
+
+=== Resumo: 60 OK, 0 FALHA, 0 AVISO ===
+
+Output gravado em: /media/sf_QSI-TP3/experiments/connectivity/check_20261120_114111.txt
