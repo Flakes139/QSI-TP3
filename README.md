@@ -11,7 +11,7 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
 - **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó, e só limita um sentido (ver "Gargalo").
-- **Repositório na VM:** `/home/core/qsi`. Os comandos abaixo usam este caminho absoluto, porque o terminal de um nó do CORE não abre na raiz do repositório.
+- **Repositório na VM:** `/home/core/qsi` ou a pasta partilhada do VirtualBox `/media/sf_QSI-TP3` (a mesma pasta do repositório no Windows). Os comandos abaixo usam `/home/core/qsi`, mas qualquer dos dois serve: os scripts resolvem os caminhos (outros scripts, `experiments/`) a partir da própria localização, por isso não dependem de um caminho fixo nem do diretório atual. Usar sempre caminhos absolutos, porque o terminal de um nó do CORE não abre na raiz do repositório. Na pasta partilhada (`vboxsf`) o `chown` dos resultados não tem efeito, o que não é problema.
 - **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
 
 ## Topologia
@@ -55,8 +55,9 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Limite de 10 Mbit/s presente no link R4–SW2
 - [x] Gargalo testado com iperf3 (passo 4a): o limite do CORE só atua no sentido Servidor → clientes (9,61 Mbit/s); clientes → Servidor deu 654 Mbit/s (`experiments/connectivity/iperf_up.txt`, `iperf_down.txt`)
 - [x] Mitigação: tbf de 10 Mbit/s na eth1 do R4 (`scripts/bottleneck.sh`), verificado pelo `check_connectivity.sh`
-- [ ] Gargalo validado com iperf3 nos dois sentidos com o tbf (reteste do passo 4a)
-- [ ] Scripts de tráfego e baseline sem QoS
+- [x] Gargalo validado nos dois sentidos com o tbf: 9,53 Mbit/s clientes → Servidor e 9,61 Mbit/s Servidor → clientes; conectividade com 61 OK, 0 FALHA (`experiments/connectivity/*_tbf.txt`, `check_20261122_021317.txt`); RTT sem carga ~0,45 ms (`ping_voip_sem_carga_20261122.txt`)
+- [x] Scripts de tráfego em `traffic/` (servidores iperf3, VoIP, Vídeo, Bulk, Intruso e lançador `run.sh`), ainda por testar na VM
+- [ ] Baseline sem QoS
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -74,11 +75,18 @@ ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs do gargalo (passo 4)
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
-sh/run.sh                  lançador de tráfego do grupo via vcmd; no passo 5 passa para traffic/run.sh, com servidor.sh,
-                           bulk.sh, video.sh, voip.sh (ainda fora do repo) e resultados em experiments/ em vez de sh/saida/
+traffic/                   geração de tráfego (passo 5)
+  run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + ping, intruso opcional, resumo
+  servidor.sh              nó Servidor: iperf3 -s -D em 5201, 5202, 5203 (idempotente, --estado, --parar)
+  voip.sh                  PC-VoIP: UDP 100 kbit/s, payload 160 B, para 5201
+  video.sh                 PC-Video: UDP 5 Mbit/s, para 5202
+  bulk.sh                  PC-Bulk: TCP sem limite, para 5203
+  intruso.sh               PC-Intruso: tentativas a 22/80/5201-5203 tcp, UDP e ping (--firewall para o passo 11)
 experiments/
-  connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt) e dos testes
-                           iperf3 do gargalo (iperf_up.txt, iperf_down.txt; com o tbf: iperf_*_tbf.txt)
+  connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
+                           gargalo (iperf_up.txt, iperf_down.txt; com o tbf: iperf_*_tbf.txt) e RTT sem carga
+                           (ping_voip_sem_carga_20261122.txt)
+  traffic/<AAAAMMDD_HHMMSS>[_etiqueta]/   resultados de traffic/run.sh (JSON do iperf3, ping, meta, resumo)
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
@@ -86,7 +94,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `traffic/`, `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana), `analysis/`.
+Pastas previstas, criadas à medida que os passos avançam: `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana), `analysis/`.
 
 ## Como usar
 
@@ -137,7 +145,29 @@ iperf3 -c 10.0.2.10 -t 10    | tee /home/core/qsi/experiments/connectivity/iperf
 iperf3 -c 10.0.2.10 -t 10 -R | tee /home/core/qsi/experiments/connectivity/iperf_down_tbf.txt
 ```
 
-Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver`. Os ficheiros ficam com dono root; na VM, `sudo chown core:core /home/core/qsi/experiments/connectivity/*.txt` antes do commit.
+Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver` (resultado de 2026-11-22: 9,53 e 9,61 Mbit/s). Os ficheiros ficam com dono root; na VM, `sudo chown core:core /home/core/qsi/experiments/connectivity/*.txt` antes do commit.
+
+### Gerar tráfego (passo 5)
+
+Com a sessão em Start e o gargalo aplicado, num terminal da VM fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/traffic/run.sh                      # VoIP + vídeo + bulk + ping, 30 s
+sudo bash /home/core/qsi/traffic/run.sh -t 60                # duração da medição
+sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk       # só algumas classes (voip,video,bulk,ping)
+sudo bash /home/core/qsi/traffic/run.sh --intruso            # mais as tentativas do PC-Intruso
+sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline  # sufixo na pasta de resultados
+```
+
+O `run.sh` arranca os servidores iperf3 no Servidor (um por porta), lança o bulk 5 s antes, para encher a fila, e depois o VoIP, o vídeo e um ping em simultâneo. No fim mostra um resumo por classe (débito, jitter, perda, retransmissões). Os resultados ficam em `experiments/traffic/<AAAAMMDD_HHMMSS>/`, com o JSON do iperf3 de cada classe. O ping é ICMP e o R2 marca-o como BE, por isso serve só de diagnóstico; a latência por classe vai ser medida com a sonda do passo 5a. Os parâmetros (duração, IPs, portas, taxas) estão no topo de cada script.
+
+Cada script também corre à mão no terminal do seu nó (`-h` mostra as opções), por exemplo:
+
+```bash
+bash /home/core/qsi/traffic/servidor.sh            # Servidor (--estado, --parar)
+bash /home/core/qsi/traffic/voip.sh -t 10          # PC-VoIP (texto; -o FICH grava JSON)
+bash /home/core/qsi/traffic/intruso.sh --firewall  # PC-Intruso: espera tudo bloqueado (passo 11)
+```
 
 ## Agente `tp3-executor`
 

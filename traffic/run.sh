@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+# =============================================================================
+# run.sh — Lançador do tráfego das 3 classes (e do intruso), passo 5
+#
+# Corre num terminal normal da VM, FORA dos nós, com a sessão do CORE em Start
+# (e depois de `scripts/bottleneck.sh`). Usa `vcmd` para correr cada script de
+# `traffic/` no seu nó:
+#   1) Servidor    servidor.sh   (iperf3 -s em 5201, 5202, 5203; espera que fiquem à escuta)
+#   2) PC-Bulk     bulk.sh       (TCP sem limite) — começa BULK_AVANCO s antes,
+#                                para a fila do gargalo já estar cheia quando as
+#                                outras classes arrancam, e acaba BULK_FOLGA s depois
+#   3) em simultâneo, durante DURACAO s:
+#      PC-VoIP     voip.sh       (UDP 100 kbit/s, payload 160 B, 5201)
+#      PC-Video    video.sh      (UDP 5 Mbit/s, 5202)
+#      PC-VoIP     ping          (diagnóstico; o ICMP é BE no R2, não é a latência do VoIP)
+#   4) opcional (--intruso): PC-Intruso intruso.sh, INTRUSO_ATRASO s depois do passo 3
+#   5) resumo por classe (débito, jitter, perda, retransmissões, RTT do ping)
+#
+# Resultados em experiments/traffic/<AAAAMMDD_HHMMSS>[_ETIQUETA]/ (pasta
+# resolvida a partir da localização deste script, seja qual for o diretório
+# atual): voip.json, video.json, bulk.json (saída -J do iperf3, para o
+# script de análise do passo 8), ping.txt, intruso.txt, *.log (stderr de
+# cada nó), meta.txt (parâmetros, sessão, qdisc do gargalo) e resumo.txt.
+# Os ficheiros passam a pertencer a $SUDO_USER.
+#
+# Como se executa (o repositório na VM está em /home/core/qsi e também na
+# pasta partilhada /media/sf_QSI-TP3; qualquer dos dois caminhos serve):
+#   sudo bash /home/core/qsi/traffic/run.sh                     # 3 classes + ping, 30 s
+#   sudo bash /home/core/qsi/traffic/run.sh -t 60               # 60 s
+#   sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk      # só algumas classes
+#   sudo bash /home/core/qsi/traffic/run.sh --intruso           # mais as tentativas do intruso
+#   sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline # sufixo na pasta de resultados
+#   sudo bash /home/core/qsi/traffic/run.sh --sessao /tmp/pycore.1
+#
+# Opções:
+#   -t | --duracao SEG   duração da medição (VoIP, vídeo, ping)
+#   --so LISTA           classes a lançar, separadas por vírgulas, de: voip,video,bulk,ping
+#                        (por omissão todas)
+#   --intruso            corre também traffic/intruso.sh no PC-Intruso
+#   --etiqueta NOME      acrescenta _NOME ao nome da pasta de resultados
+#   --sessao DIR         diretório da sessão CORE (por omissão: o /tmp/pycore.* mais recente)
+#   -h | --help          esta ajuda
+#
+# TODO(passo 5a): trocar o ping pela sonda de RTT por classe
+#   (traffic/rtt_probe.py, portas 5211/5212/5213 udp), uma sonda por classe a
+#   correr ao mesmo tempo que o tráfego. O ping fica só como diagnóstico.
+#
+# Código de saída: 0 se todos os clientes terminarem sem erro, 1 se algum
+# falhar, 2 em erro de utilização ou de ambiente.
+# =============================================================================
+set -euo pipefail
+
+# ------------------------------- Parâmetros ---------------------------------
+DURACAO=30                        # s de medição (VoIP, vídeo, ping)
+BULK_AVANCO=5                     # s que o bulk começa antes das outras classes
+BULK_FOLGA=2                      # s que o bulk continua depois das outras classes
+INTRUSO_ATRASO=3                  # s depois do arranque do VoIP/vídeo
+SERVER_IP="10.0.2.10"
+VOIP_PORT=5201;  VOIP_RATE="100K"; VOIP_LEN=160      # UDP -> EF no R2
+VIDEO_PORT=5202; VIDEO_RATE="5M";  VIDEO_LEN=1200    # UDP -> AF41 no R2
+BULK_PORT=5203;  BULK_RATE=0                         # TCP -> BE no R2 (0 = sem limite)
+PING_INTERVALO=0.2                # s entre pings (o R1 aceita até 10/s, passo 11)
+# Nós do CORE (hostnames da topologia)
+NO_SERVIDOR="Servidor"; NO_VOIP="PC-VoIP"; NO_VIDEO="PC-Video"
+NO_BULK="PC-Bulk"; NO_INTRUSO="PC-Intruso"; NO_GARGALO="R4-Monitor"; IF_GARGALO="eth1"
+CLASSES_VALIDAS=(voip video bulk ping)
+# ----------------------------------------------------------------------------
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+OUT_BASE="$REPO_ROOT/experiments/traffic"
+
+SEL_TXT="voip,video,bulk,ping"
+INTRUSO=0
+ETIQUETA=""
+SESS=""
+
+usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -t|--duracao) DURACAO="${2:?falta a duração}"; shift 2 ;;
+    --so)         SEL_TXT="${2:?falta a lista de classes}"; shift 2 ;;
+    --intruso)    INTRUSO=1; shift ;;
+    --etiqueta)   ETIQUETA="${2:?falta a etiqueta}"; shift 2 ;;
+    --sessao)     SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
+    -h|--help)    usage; exit 0 ;;
+    *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+in_list() { local x="$1"; shift; local e; for e in "$@"; do [ "$e" = "$x" ] && return 0; done; return 1; }
+
+IFS=',' read -r -a SEL <<<"$SEL_TXT"
+for c in "${SEL[@]}"; do
+  in_list "$c" "${CLASSES_VALIDAS[@]}" || { echo "Classe desconhecida em --so: '$c' (válidas: ${CLASSES_VALIDAS[*]})" >&2; exit 2; }
+done
+sel() { in_list "$1" "${SEL[@]}"; }
+[[ "$DURACAO" =~ ^[0-9]+$ ]] && [ "$DURACAO" -gt 0 ] || { echo "Duração inválida: $DURACAO" >&2; exit 2; }
+
+# ------------------------------ Preparação ----------------------------------
+if [ "$EUID" -ne 0 ]; then
+  echo "É preciso root para usar o vcmd: sudo bash $0" >&2; exit 2
+fi
+command -v vcmd >/dev/null 2>&1 || { echo "vcmd não encontrado (correr na VM do CORE, fora dos nós)." >&2; exit 2; }
+if [ -z "$SESS" ]; then
+  SESS=$(ls -d /tmp/pycore.* 2>/dev/null | sort -t. -k2 -n | tail -1 || true)
+fi
+if [ -z "$SESS" ] || [ ! -d "$SESS" ]; then
+  echo "Nenhuma sessão CORE ativa encontrada (carregue em Start ou use --sessao)." >&2; exit 2
+fi
+NEEDED=("$NO_SERVIDOR")
+sel voip  && NEEDED+=("$NO_VOIP")
+sel ping  && NEEDED+=("$NO_VOIP")
+sel video && NEEDED+=("$NO_VIDEO")
+sel bulk  && NEEDED+=("$NO_BULK")
+[ "$INTRUSO" -eq 1 ] && NEEDED+=("$NO_INTRUSO")
+for n in "${NEEDED[@]}"; do
+  [ -S "$SESS/$n" ] || { echo "Nó $n não encontrado na sessão ($SESS/$n)." >&2; exit 2; }
+done
+
+# Executa um comando num nó do CORE
+no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- "$@"; }
+
+STAMP="$(date +%Y%m%d_%H%M%S)"
+OUT="$OUT_BASE/$STAMP${ETIQUETA:+_$ETIQUETA}"
+mkdir -p "$OUT"
+
+fix_owner() {
+  if [ -n "${SUDO_USER:-}" ]; then
+    local grp; grp="$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")"
+    # numa pasta partilhada do VirtualBox (vboxsf) o chown não tem efeito: ignorar erros
+    chown -R "$SUDO_USER:$grp" "$OUT" 2>/dev/null || true
+    chown "$SUDO_USER:$grp" "$OUT_BASE" "$REPO_ROOT/experiments" 2>/dev/null || true
+  fi
+}
+
+declare -A PIDS=()
+cleanup() {
+  local p n
+  echo; echo "Interrompido: a parar os clientes..." >&2
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  for n in "$NO_VOIP" "$NO_VIDEO" "$NO_BULK" "$NO_INTRUSO"; do
+    [ -S "$SESS/$n" ] && no "$n" pkill -f "iperf3 -c" 2>/dev/null || true
+  done
+  [ -S "$SESS/$NO_VOIP" ] && no "$NO_VOIP" pkill -x ping 2>/dev/null || true
+  fix_owner
+  exit 130
+}
+trap cleanup INT TERM
+
+# Gargalo: avisar se o tbf do passo 4a não estiver aplicado
+QDISC="$(no "$NO_GARGALO" tc qdisc show dev "$IF_GARGALO" 2>/dev/null || true)"
+if grep -Eq '^qdisc tbf [0-9a-f]*: root' <<<"$QDISC"; then
+  TBF_ESTADO="OK"
+else
+  TBF_ESTADO="AUSENTE"
+  echo "[AVISO] sem tbf na $IF_GARGALO do $NO_GARGALO: o sentido clientes -> Servidor não tem gargalo." >&2
+  echo "        Aplicar antes: sudo bash $REPO_ROOT/scripts/bottleneck.sh" >&2
+fi
+
+BULK_T=$((BULK_AVANCO + DURACAO + BULK_FOLGA))
+PING_N=$(awk -v d="$DURACAO" -v i="$PING_INTERVALO" 'BEGIN{printf "%d", int(d/i + 0.5)}')
+
+{
+  echo "Data:           $(date '+%Y-%m-%d %H:%M:%S')"
+  echo "Sessão:         $SESS"
+  echo "Repositório:    $REPO_ROOT"
+  echo "Commit:         $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+  echo "Classes:        ${SEL[*]}$([ "$INTRUSO" -eq 1 ] && echo ' + intruso')"
+  echo "Duração:        $DURACAO s (bulk: $BULK_T s, começa $BULK_AVANCO s antes)"
+  echo "VoIP:           $SERVER_IP:$VOIP_PORT/udp $VOIP_RATE, payload $VOIP_LEN B"
+  echo "Vídeo:          $SERVER_IP:$VIDEO_PORT/udp $VIDEO_RATE, payload $VIDEO_LEN B"
+  echo "Bulk:           $SERVER_IP:$BULK_PORT/tcp, taxa $BULK_RATE (0 = sem limite)"
+  echo "Ping:           $PING_N pings, intervalo $PING_INTERVALO s"
+  echo "tbf gargalo:    $TBF_ESTADO"
+  echo "tc qdisc show dev $IF_GARGALO ($NO_GARGALO):"
+  sed 's/^/  /' <<<"${QDISC:-(vazio)}"
+} > "$OUT/meta.txt"
+
+echo "Sessão: $SESS"
+echo "Resultados: $OUT"
+
+# ------------------------------ Execução ------------------------------------
+echo "1) Servidor: iperf3 à escuta em $VOIP_PORT, $VIDEO_PORT, $BULK_PORT..."
+if ! no "$NO_SERVIDOR" bash "$SCRIPT_DIR/servidor.sh" </dev/null | tee "$OUT/servidor.txt" | sed 's/^/   /'; then
+  echo "[FALHA] os servidores iperf3 não ficaram à escuta (ver $OUT/servidor.txt)." >&2
+  fix_owner; exit 1
+fi
+sleep 1
+
+if sel bulk; then
+  echo "2) Bulk a enviar ($BULK_T s; as outras classes começam daqui a $BULK_AVANCO s)..."
+  no "$NO_BULK" bash "$SCRIPT_DIR/bulk.sh" -t "$BULK_T" -s "$SERVER_IP" -p "$BULK_PORT" -b "$BULK_RATE" \
+     -o "$OUT/bulk.json" </dev/null 2>"$OUT/bulk.log" &
+  PIDS[bulk]=$!
+  sleep "$BULK_AVANCO"
+fi
+
+echo "3) Medição ($DURACAO s): ${SEL[*]}"
+if sel voip; then
+  no "$NO_VOIP" bash "$SCRIPT_DIR/voip.sh" -t "$DURACAO" -s "$SERVER_IP" -p "$VOIP_PORT" \
+     -b "$VOIP_RATE" -l "$VOIP_LEN" -o "$OUT/voip.json" </dev/null 2>"$OUT/voip.log" &
+  PIDS[voip]=$!
+fi
+if sel video; then
+  no "$NO_VIDEO" bash "$SCRIPT_DIR/video.sh" -t "$DURACAO" -s "$SERVER_IP" -p "$VIDEO_PORT" \
+     -b "$VIDEO_RATE" -l "$VIDEO_LEN" -o "$OUT/video.json" </dev/null 2>"$OUT/video.log" &
+  PIDS[video]=$!
+fi
+if sel ping; then
+  # TODO(passo 5a): substituir pela sonda de RTT por classe (traffic/rtt_probe.py).
+  no "$NO_VOIP" ping -D -i "$PING_INTERVALO" -c "$PING_N" "$SERVER_IP" </dev/null >"$OUT/ping.txt" 2>&1 &
+  PIDS[ping]=$!
+fi
+if [ "$INTRUSO" -eq 1 ]; then
+  sleep "$INTRUSO_ATRASO"
+  echo "4) Intruso a tentar serviços não autorizados..."
+  no "$NO_INTRUSO" bash "$SCRIPT_DIR/intruso.sh" -s "$SERVER_IP" </dev/null >"$OUT/intruso.txt" 2>&1 &
+  PIDS[intruso]=$!
+fi
+
+ESPERA=$DURACAO; sel bulk && ESPERA=$((DURACAO + BULK_FOLGA))
+echo "   à espera que terminem (~$ESPERA s)..."
+declare -A RC=()
+N_ERR=0
+for k in "${!PIDS[@]}"; do
+  if wait "${PIDS[$k]}"; then RC[$k]=0; else RC[$k]=$?; N_ERR=$((N_ERR + 1)); fi
+done
+trap - INT TERM
+
+# ------------------------------- Resumo -------------------------------------
+resumo() {
+  echo "===== Resumo ($STAMP${ETIQUETA:+, $ETIQUETA}) — tbf do gargalo: $TBF_ESTADO ====="
+  for k in "${!RC[@]}"; do
+    [ "${RC[$k]}" -eq 0 ] || echo "[FALHA] $k terminou com código ${RC[$k]} (ver $OUT/$k.log ou $k.json)"
+  done
+  local jsons=()
+  for c in voip video bulk; do sel "$c" && jsons+=("$c"); done
+  if [ "${#jsons[@]}" -gt 0 ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      python3 - "$OUT" "${jsons[@]}" <<'PY'
+import json, os, sys
+out = sys.argv[1]
+for c in sys.argv[2:]:
+    f = os.path.join(out, c + ".json")
+    try:
+        with open(f) as fh:
+            d = json.load(fh)
+    except Exception as e:
+        print(f"{c:6s} sem JSON válido ({e})")
+        continue
+    if "error" in d:
+        print(f"{c:6s} erro do iperf3: {d['error']}")
+        continue
+    end = d.get("end", {})
+    if c == "bulk":
+        s, r = end.get("sum_sent", {}), end.get("sum_received", {})
+        print(f"{c:6s} TCP  enviado {s.get('bits_per_second', 0)/1e6:7.2f} Mbit/s  "
+              f"recebido {r.get('bits_per_second', 0)/1e6:7.2f} Mbit/s  "
+              f"retransmissões {s.get('retransmits', '?')}")
+    else:
+        s = end.get("sum", {})
+        print(f"{c:6s} UDP  {s.get('bits_per_second', 0)/1e6:7.3f} Mbit/s  "
+              f"jitter {s.get('jitter_ms', float('nan')):7.3f} ms  "
+              f"perda {s.get('lost_packets', '?')}/{s.get('packets', '?')} "
+              f"({s.get('lost_percent', float('nan')):.2f} %)")
+PY
+    else
+      echo "(python3 não encontrado: ver os ficheiros JSON em $OUT)"
+    fi
+  fi
+  if sel ping; then
+    echo "ping   (ICMP, BE; diagnóstico) $(grep -E 'packet loss' "$OUT/ping.txt" || echo 'sem estatísticas')"
+    echo "       $(grep -E '^(rtt|round-trip)' "$OUT/ping.txt" || true)"
+  fi
+  if [ "$INTRUSO" -eq 1 ]; then
+    echo "intruso $(grep -E '^=== Resumo' "$OUT/intruso.txt" || echo 'sem resumo (ver intruso.txt)')"
+  fi
+}
+
+echo
+resumo | tee "$OUT/resumo.txt"
+echo
+echo "Resultados completos em $OUT"
+fix_owner
+[ "$N_ERR" -eq 0 ] || exit 1
+exit 0
