@@ -57,11 +57,12 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Mitigação: tbf de 10 Mbit/s na eth1 do R4 (`scripts/bottleneck.sh`), verificado pelo `check_connectivity.sh`
 - [x] Gargalo validado nos dois sentidos com o tbf: 9,53 Mbit/s clientes → Servidor e 9,61 Mbit/s Servidor → clientes; conectividade com 61 OK, 0 FALHA (`experiments/connectivity/*_tbf.txt`, `check_20261122_021317.txt`); RTT sem carga ~0,45 ms (`ping_voip_sem_carga_20261122.txt`)
 - [x] Scripts de tráfego em `traffic/` (servidores iperf3, VoIP, Vídeo, Bulk, Intruso e lançador `run.sh`), ainda por testar na VM
+- [x] Sonda de RTT por classe (`traffic/rtt_probe.py`, eco UDP em 5211–5213), integrada no `servidor.sh` e no `run.sh`, ainda por testar na VM
 - [ ] Baseline sem QoS
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
-Planeados a partir dos slides de apresentação (2026-11-20): sonda de RTT por classe (5a), sFlow no R4 (14a), Prometheus e Grafana em Docker (14b) e escalonamento dinâmico (19a).
+Planeados a partir dos slides de apresentação (2026-11-20): sFlow no R4 (14a), Prometheus e Grafana em Docker (14b) e escalonamento dinâmico (19a).
 
 Extensão futura (bónus, ainda não implementada): classificação por aprendizagem automática, treinada com as métricas por fluxo recolhidas no R4 (passo F1 no [ESTADO.md](ESTADO.md)).
 
@@ -75,9 +76,12 @@ ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs do gargalo (passo 4)
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
-traffic/                   geração de tráfego (passo 5)
-  run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + ping, intruso opcional, resumo
-  servidor.sh              nó Servidor: iperf3 -s -D em 5201, 5202, 5203 (idempotente, --estado, --parar)
+traffic/                   geração de tráfego e medição de RTT (passos 5 e 5a)
+  run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + 3 sondas de RTT,
+                           ping e intruso opcionais, resumo
+  servidor.sh              nó Servidor: iperf3 -s -D em 5201, 5202, 5203 e eco das sondas em 5211-5213/udp
+                           (idempotente, --estado, --parar, --sem-eco)
+  rtt_probe.py             sonda de RTT por classe (Python 3): modo servidor (eco UDP) e cliente (RTT, jitter, perda)
   voip.sh                  PC-VoIP: UDP 100 kbit/s, payload 160 B, para 5201
   video.sh                 PC-Video: UDP 5 Mbit/s, para 5202
   bulk.sh                  PC-Bulk: TCP sem limite, para 5203
@@ -86,7 +90,8 @@ experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
                            gargalo (iperf_up.txt, iperf_down.txt; com o tbf: iperf_*_tbf.txt) e RTT sem carga
                            (ping_voip_sem_carga_20261122.txt)
-  traffic/<AAAAMMDD_HHMMSS>[_etiqueta]/   resultados de traffic/run.sh (JSON do iperf3, ping, meta, resumo)
+  traffic/<AAAAMMDD_HHMMSS>[_etiqueta]/   resultados de traffic/run.sh (JSON do iperf3, rtt_<classe>.csv/.json
+                                          das sondas, meta, resumo)
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
@@ -152,19 +157,33 @@ Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver` (re
 Com a sessão em Start e o gargalo aplicado, num terminal da VM fora dos nós:
 
 ```bash
-sudo bash /home/core/qsi/traffic/run.sh                      # VoIP + vídeo + bulk + ping, 30 s
+sudo bash /home/core/qsi/traffic/run.sh                      # VoIP + vídeo + bulk + 3 sondas de RTT, 30 s
 sudo bash /home/core/qsi/traffic/run.sh -t 60                # duração da medição
-sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk       # só algumas classes (voip,video,bulk,ping)
+sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk       # só algumas classes (voip,video,bulk)
 sudo bash /home/core/qsi/traffic/run.sh --intruso            # mais as tentativas do PC-Intruso
+sudo bash /home/core/qsi/traffic/run.sh --sem-sondas --ping  # sem sondas, com ping (diagnóstico)
 sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline  # sufixo na pasta de resultados
 ```
 
-O `run.sh` arranca os servidores iperf3 no Servidor (um por porta), lança o bulk 5 s antes, para encher a fila, e depois o VoIP, o vídeo e um ping em simultâneo. No fim mostra um resumo por classe (débito, jitter, perda, retransmissões). Os resultados ficam em `experiments/traffic/<AAAAMMDD_HHMMSS>/`, com o JSON do iperf3 de cada classe. O ping é ICMP e o R2 marca-o como BE, por isso serve só de diagnóstico; a latência por classe vai ser medida com a sonda do passo 5a. Os parâmetros (duração, IPs, portas, taxas) estão no topo de cada script.
+O `run.sh` arranca no Servidor os servidores iperf3 (um por porta) e o eco das sondas, lança o bulk 5 s antes, para encher a fila, e depois o VoIP, o vídeo e as 3 sondas de RTT em simultâneo. No fim mostra um resumo por classe (débito, jitter, perda, retransmissões) e por sonda (RTT p50/p95, jitter, perda). Os resultados ficam em `experiments/traffic/<AAAAMMDD_HHMMSS>/`, com o JSON do iperf3 de cada classe e o `rtt_<classe>.csv`/`.json` de cada sonda. Os parâmetros (duração, IPs, portas, taxas) estão no topo de cada script.
+
+### Medir o RTT por classe (passo 5a)
+
+O ping é ICMP e o R2 marca-o como BE, por isso não mede a latência do VoIP. A sonda `traffic/rtt_probe.py` envia pacotes UDP pequenos (20 pkt/s, 64 B) para um eco no Servidor, em portas que o R2 classifica como cada classe: 5211/udp → EF (do PC-VoIP), 5212/udp → AF41 (do PC-Video), 5213/udp → BE (do PC-Bulk). O RTT é medido no próprio PC, sem relógios sincronizados. As 3 sondas correm sempre com o `run.sh`, mesmo com `--so`, para comparar as classes; `--sem-sondas` desliga-as. À mão, nos terminais dos nós:
+
+```bash
+python3 /home/core/qsi/traffic/rtt_probe.py servidor --daemon      # Servidor (o servidor.sh já o faz; --estado, --parar)
+python3 /home/core/qsi/traffic/rtt_probe.py cliente --classe ef -t 10                # PC-VoIP: resumo JSON no ecrã
+python3 /home/core/qsi/traffic/rtt_probe.py cliente --classe be -t 30 -r 50 -l 200 \
+    --csv /home/core/qsi/experiments/rtt_be.csv --json /home/core/qsi/experiments/rtt_be.json   # PC-Bulk
+```
+
+O CSV tem uma linha por pacote (`seq,t_envio_s,t_envio_unix,rtt_ms`, `rtt_ms` vazio se perdido) e o JSON o resumo: enviados, recebidos, perda %, RTT min/média/p50/p95/p99/max, jitter (média de |RTT_i − RTT_{i−1}|), duplicados, fora de ordem e tardios (resposta depois do timeout de 1 s, contada como perda).
 
 Cada script também corre à mão no terminal do seu nó (`-h` mostra as opções), por exemplo:
 
 ```bash
-bash /home/core/qsi/traffic/servidor.sh            # Servidor (--estado, --parar)
+bash /home/core/qsi/traffic/servidor.sh            # Servidor: iperf3 + eco das sondas (--estado, --parar, --sem-eco)
 bash /home/core/qsi/traffic/voip.sh -t 10          # PC-VoIP (texto; -o FICH grava JSON)
 bash /home/core/qsi/traffic/intruso.sh --firewall  # PC-Intruso: espera tudo bloqueado (passo 11)
 ```
