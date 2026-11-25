@@ -11,7 +11,7 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
 - **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó, e só limita um sentido (ver "Gargalo").
-- **Repositório na VM:** `/home/core/qsi` ou a pasta partilhada do VirtualBox `/media/sf_QSI-TP3` (a mesma pasta do repositório no Windows). Os comandos abaixo usam `/home/core/qsi`, mas qualquer dos dois serve: os scripts resolvem os caminhos (outros scripts, `experiments/`) a partir da própria localização, por isso não dependem de um caminho fixo nem do diretório atual. Usar sempre caminhos absolutos, porque o terminal de um nó do CORE não abre na raiz do repositório. Na pasta partilhada (`vboxsf`) o `chown` dos resultados não tem efeito, o que não é problema.
+- **Repositório na VM:** `/home/core/qsi` ou a pasta partilhada do VirtualBox `/media/sf_QSI-TP3` (a mesma pasta do repositório no Windows). Os comandos abaixo usam `/home/core/qsi`, mas qualquer dos dois serve: os scripts resolvem os caminhos (outros scripts, `experiments/`) a partir da própria localização, por isso não dependem de um caminho fixo nem do diretório atual. Usar sempre caminhos absolutos, porque o terminal de um nó do CORE não abre na raiz do repositório. Na pasta partilhada (`vboxsf`) o `chown` dos resultados não tem efeito (os ficheiros já pertencem ao utilizador da VM), o que não é problema.
 - **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
 
 ## Topologia
@@ -28,7 +28,7 @@ PC-Intruso 10.0.1.13 ─┘        10.0.1.1     10.0.12.0/24    10.0.23.0/24  10
 
 | Nó | Papel (VNF) | Interfaces |
 |---|---|---|
-| R1-Firewall | Controlo de acesso pelo emissor: aceita só tráfego para 10.0.2.10 em 5201/udp, 5202/udp e 5203/tcp (mais respostas por estado) e ping dos PCs legítimos com limite de taxa; identifica o PC-Intruso (10.0.1.13) pela origem e pelos serviços não autorizados (ex.: 22/tcp, 80/tcp); descarta e regista o resto | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
+| R1-Firewall | Controlo de acesso pelo emissor: aceita dos PCs legítimos, só para 10.0.2.10, 5201/udp+tcp e 5202/udp+tcp (o iperf3 usa um canal de controlo TCP na mesma porta), 5203/tcp, 5211–5213/udp (sondas de RTT) e ping com limite de taxa, mais as respostas por estado; identifica o PC-Intruso (10.0.1.13) pela origem e pelos serviços não autorizados (ex.: 22/tcp, 80/tcp); descarta e regista o resto | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
 | R2-Classifier | Classificação pelo destino: marca DSCP por IP de destino + protocolo + porta (udp/5201 VoIP → EF, udp/5202 Vídeo → AF41, tcp/5203 Bulk e restante → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
 | R3-Policer | Policiamento (token bucket) e escalonamento por prioridade (`tc htb`) na eth1 | eth0 10.0.23.3/24 · eth1 10.0.34.3/24 |
 | R4-Monitor | Monitorização: recolha e exportação de métricas | eth0 10.0.34.4/24 · eth1 10.0.2.1/24 |
@@ -51,14 +51,15 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Gargalo de 10 Mbit/s e reordenação da cadeia (Firewall → Classifier → Policer → Monitor)
 - [x] `ESTADO.md` com o plano passo a passo e o agente `tp3-executor` (`.claude/agents/`)
 - [x] Script de verificação de conectividade (`scripts/check_connectivity.sh`), com gravação automática do resultado
-- [x] Conectividade validada na VM: 60 OK, 0 FALHA (`experiments/connectivity/check_20261108_155239.txt`)
+- [x] Conectividade validada na VM: 60 OK, 0 FALHA (`experiments/connectivity/check_20261108_155239.txt`, versão do script antes da verificação do tbf; com o tbf o esperado é 61 OK)
 - [x] Limite de 10 Mbit/s presente no link R4–SW2
 - [x] Gargalo testado com iperf3 (passo 4a): o limite do CORE só atua no sentido Servidor → clientes (9,61 Mbit/s); clientes → Servidor deu 654 Mbit/s (`experiments/connectivity/iperf_up.txt`, `iperf_down.txt`)
 - [x] Mitigação: tbf de 10 Mbit/s na eth1 do R4 (`scripts/bottleneck.sh`), verificado pelo `check_connectivity.sh`
 - [x] Gargalo validado nos dois sentidos com o tbf: 9,53 Mbit/s clientes → Servidor e 9,61 Mbit/s Servidor → clientes; conectividade com 61 OK, 0 FALHA (`experiments/connectivity/*_tbf.txt`, `check_20261122_021317.txt`); RTT sem carga ~0,45 ms (`ping_voip_sem_carga_20261122.txt`)
 - [x] Scripts de tráfego em `traffic/` (servidores iperf3, VoIP, Vídeo, Bulk, Intruso e lançador `run.sh`), ainda por testar na VM
 - [x] Sonda de RTT por classe (`traffic/rtt_probe.py`, eco UDP em 5211–5213), integrada no `servidor.sh` e no `run.sh`, ainda por testar na VM
-- [ ] Baseline sem QoS
+- [x] Script da baseline sem QoS (`scripts/baseline.sh`, 3 x 60 s, resumo agregado por classe com `scripts/baseline_resumo.py`), ainda por testar na VM
+- [ ] Baseline sem QoS executada na VM (passo 7)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -76,6 +77,8 @@ ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs do gargalo (passo 4)
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
+  baseline.sh              experiência baseline sem QoS (VM, via vcmd): tbf, VNFs inativas, N repetições do run.sh (passo 6)
+  baseline_resumo.py       resumo agregado das repetições (média e desvio por classe e sonda, limites da proposta)
 traffic/                   geração de tráfego e medição de RTT (passos 5 e 5a)
   run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + 3 sondas de RTT,
                            ping e intruso opcionais, resumo
@@ -92,6 +95,9 @@ experiments/
                            (ping_voip_sem_carga_20261122.txt)
   traffic/<AAAAMMDD_HHMMSS>[_etiqueta]/   resultados de traffic/run.sh (JSON do iperf3, rtt_<classe>.csv/.json
                                           das sondas, meta, resumo)
+  baseline/<AAAAMMDD_HHMMSS>/             resultados de scripts/baseline.sh: meta.txt, vnfs.txt, tbf_*.txt,
+                                          r1/, r2/, ... (uma pasta do run.sh por repetição), resumo.txt,
+                                          agregado.json, baseline.log
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
@@ -150,7 +156,7 @@ iperf3 -c 10.0.2.10 -t 10    | tee /home/core/qsi/experiments/connectivity/iperf
 iperf3 -c 10.0.2.10 -t 10 -R | tee /home/core/qsi/experiments/connectivity/iperf_down_tbf.txt
 ```
 
-Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver` (resultado de 2026-11-22: 9,53 e 9,61 Mbit/s). Os ficheiros ficam com dono root; na VM, `sudo chown core:core /home/core/qsi/experiments/connectivity/*.txt` antes do commit.
+Os dois sentidos devem ficar em cerca de 9,5 a 10 Mbit/s na linha `receiver` (resultado de 2026-11-22: 9,53 e 9,61 Mbit/s). Se o repositório estiver em `/home/core/qsi` (e não na pasta partilhada), os ficheiros ficam com dono root e é preciso `sudo chown core:core /home/core/qsi/experiments/connectivity/*.txt` antes do commit; na pasta partilhada `vboxsf` (`/media/sf_QSI-TP3`) o `chown` não tem efeito nem é preciso.
 
 ### Gerar tráfego (passo 5)
 
@@ -163,6 +169,7 @@ sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk       # só algumas class
 sudo bash /home/core/qsi/traffic/run.sh --intruso            # mais as tentativas do PC-Intruso
 sudo bash /home/core/qsi/traffic/run.sh --sem-sondas --ping  # sem sondas, com ping (diagnóstico)
 sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline  # sufixo na pasta de resultados
+sudo bash /home/core/qsi/traffic/run.sh --saida /home/core/qsi/experiments/x   # pasta de resultados fixa
 ```
 
 O `run.sh` arranca no Servidor os servidores iperf3 (um por porta) e o eco das sondas, lança o bulk 5 s antes, para encher a fila, e depois o VoIP, o vídeo e as 3 sondas de RTT em simultâneo. No fim mostra um resumo por classe (débito, jitter, perda, retransmissões) e por sonda (RTT p50/p95, jitter, perda). Os resultados ficam em `experiments/traffic/<AAAAMMDD_HHMMSS>/`, com o JSON do iperf3 de cada classe e o `rtt_<classe>.csv`/`.json` de cada sonda. Os parâmetros (duração, IPs, portas, taxas) estão no topo de cada script.
@@ -187,6 +194,20 @@ bash /home/core/qsi/traffic/servidor.sh            # Servidor: iperf3 + eco das 
 bash /home/core/qsi/traffic/voip.sh -t 10          # PC-VoIP (texto; -o FICH grava JSON)
 bash /home/core/qsi/traffic/intruso.sh --firewall  # PC-Intruso: espera tudo bloqueado (passo 11)
 ```
+
+### Baseline sem QoS (passos 6 e 7)
+
+Com a sessão em Start (~40 s para o OSPF) e sem VNFs ativas, num terminal da VM fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/scripts/baseline.sh                 # 3 repetições de 60 s (metodologia da proposta)
+sudo bash /home/core/qsi/scripts/baseline.sh -n 1 -t 10 -p 0 # ensaio curto
+sudo bash /home/core/qsi/scripts/baseline.sh --intruso       # com o PC-Intruso em cada repetição
+sudo bash /home/core/qsi/scripts/baseline.sh --forcar        # continua mesmo com VNFs ativas (fica registado)
+python3 /home/core/qsi/scripts/baseline_resumo.py /home/core/qsi/experiments/baseline/<AAAAMMDD_HHMMSS>   # refazer o resumo
+```
+
+O script confirma a sessão (ping do PC-VoIP ao Servidor), aplica o tbf do gargalo e grava os contadores antes, depois de cada repetição e no fim, e confirma que nenhuma VNF está ativa (R1 sem regras FORWARD além de ACCEPT, R2 sem regras mangle, R3 eth1 sem qdisc de QoS); se houver, aborta com código 3. Depois arranca o Servidor e corre o `traffic/run.sh` N vezes (`--etiqueta baseline_rK`), com uma pausa entre repetições (`-p`, 15 s por omissão). No fim mostra, por classe e por sonda, a média e o desvio entre repetições do débito, perda, jitter e RTT p50/p95, e compara com os limites da proposta. Tudo fica em `experiments/baseline/<AAAAMMDD_HHMMSS>/`; basta fazer commit dessa pasta.
 
 ## Agente `tp3-executor`
 

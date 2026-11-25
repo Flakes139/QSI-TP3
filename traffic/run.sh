@@ -38,6 +38,7 @@
 #   sudo bash /home/core/qsi/traffic/run.sh --sem-sondas --ping # ping em vez das sondas
 #   sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline # sufixo na pasta de resultados
 #   sudo bash /home/core/qsi/traffic/run.sh --sessao /tmp/pycore.1
+#   sudo bash /home/core/qsi/traffic/run.sh --saida /home/core/qsi/experiments/baseline/X/r1
 #
 # Opções:
 #   -t | --duracao SEG   duração da medição (VoIP, vídeo, sondas, ping)
@@ -49,6 +50,9 @@
 #   --ping               lança também o ping do PC-VoIP (diagnóstico, BE)
 #   --intruso            corre também traffic/intruso.sh no PC-Intruso
 #   --etiqueta NOME      acrescenta _NOME ao nome da pasta de resultados
+#   --saida DIR          grava os resultados em DIR (criada se não existir) em vez de
+#                        experiments/traffic/<AAAAMMDD_HHMMSS>[_ETIQUETA]/; a etiqueta
+#                        fica só no meta.txt e no resumo (usado por scripts/baseline.sh)
 #   --sessao DIR         diretório da sessão CORE (por omissão: o /tmp/pycore.* mais recente)
 #   -h | --help          esta ajuda
 #
@@ -90,6 +94,7 @@ COM_SONDAS=1
 PING=0
 ETIQUETA=""
 SESS=""
+SAIDA=""
 
 usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
@@ -102,6 +107,7 @@ while [ $# -gt 0 ]; do
     --ping)       PING=1; shift ;;
     --etiqueta)   ETIQUETA="${2:?falta a etiqueta}"; shift 2 ;;
     --sessao)     SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
+    --saida)      SAIDA="${2:?falta o diretório de saída}"; shift 2 ;;
     -h|--help)    usage; exit 0 ;;
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -151,8 +157,14 @@ done
 no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- "$@"; }
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
-OUT="$OUT_BASE/$STAMP${ETIQUETA:+_$ETIQUETA}"
-mkdir -p "$OUT"
+if [ -n "$SAIDA" ]; then
+  mkdir -p "$SAIDA"
+  OUT="$(cd "$SAIDA" && pwd)"
+  OUT_BASE="$(dirname "$OUT")"
+else
+  OUT="$OUT_BASE/$STAMP${ETIQUETA:+_$ETIQUETA}"
+  mkdir -p "$OUT"
+fi
 
 fix_owner() {
   if [ -n "${SUDO_USER:-}" ]; then
@@ -196,6 +208,7 @@ PING_N=$(awk -v d="$DURACAO" -v i="$PING_INTERVALO" 'BEGIN{printf "%d", int(d/i 
   echo "Sessão:         $SESS"
   echo "Repositório:    $REPO_ROOT"
   echo "Commit:         $(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+  echo "Etiqueta:       ${ETIQUETA:-(nenhuma)}"
   echo "Classes:        ${SEL[*]:-(nenhuma)}$([ "$INTRUSO" -eq 1 ] && echo ' + intruso')"
   echo "Duração:        $DURACAO s (bulk: $BULK_T s, começa $BULK_AVANCO s antes)"
   echo "VoIP:           $SERVER_IP:$VOIP_PORT/udp $VOIP_RATE, payload $VOIP_LEN B"
