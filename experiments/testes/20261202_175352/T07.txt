@@ -1,0 +1,35 @@
+===== T07 — Sondas de RTT sem carga =====
+Data:        2026-12-02 17:55:53
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T07
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 3 sondas em simultâneo, 15 s, 20 pkt/s, 64 B (17:55:55)
+
+--- Critérios (17:56:11)
+  sonda ef (PC-VoIP): [sonda ef] enviados 300, recebidos 300, perda 0.000 %, RTT p50 0.405 p95 0.620 p99 0.917 max 1.254 ms, jitter 0.082 ms, duplicados 0, fora de ordem 0, tardios 0
+[OK]    sonda ef: código 0 (foi 0)
+[OK]    sonda ef: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda ef: RTT p50 (ms) = 0.4050 (aceite: <= 2.0)
+[OK]    sonda ef: RTT p95 (ms) = 0.6200 (aceite: <= 5.0)
+[OK]    sonda ef: jitter (ms) = 0.0820 (aceite: <= 1.0)
+[OK]    sonda ef: linhas do CSV = 300 (aceite: 285 a 316)
+  sonda af41 (PC-Video): [sonda af41] enviados 300, recebidos 300, perda 0.000 %, RTT p50 0.368 p95 0.592 p99 0.698 max 0.944 ms, jitter 0.117 ms, duplicados 0, fora de ordem 0, tardios 0
+[OK]    sonda af41: código 0 (foi 0)
+[OK]    sonda af41: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda af41: RTT p50 (ms) = 0.3680 (aceite: <= 2.0)
+[OK]    sonda af41: RTT p95 (ms) = 0.5920 (aceite: <= 5.0)
+[OK]    sonda af41: jitter (ms) = 0.1170 (aceite: <= 1.0)
+[OK]    sonda af41: linhas do CSV = 300 (aceite: 285 a 316)
+  sonda be (PC-Bulk): [sonda be] enviados 300, recebidos 300, perda 0.000 %, RTT p50 0.429 p95 0.523 p99 0.683 max 7.346 ms, jitter 0.078 ms, duplicados 0, fora de ordem 0, tardios 0
+[OK]    sonda be: código 0 (foi 0)
+[OK]    sonda be: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda be: RTT p50 (ms) = 0.4290 (aceite: <= 2.0)
+[OK]    sonda be: RTT p95 (ms) = 0.5230 (aceite: <= 5.0)
+[OK]    sonda be: jitter (ms) = 0.0780 (aceite: <= 1.0)
+[OK]    sonda be: linhas do CSV = 300 (aceite: 285 a 316)
+
+RESULTADO T07: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T07.txt

@@ -1,0 +1,10 @@
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+Servidor Servidor (10.0.2.10):
+[OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+[OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+[OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+[OK]    eco da sonda de RTT à escuta em 5211/udp
+[OK]    eco da sonda de RTT à escuta em 5212/udp
+[OK]    eco da sonda de RTT à escuta em 5213/udp

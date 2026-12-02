@@ -1,0 +1,64 @@
+===== T04 — Classe VoIP isolada (run.sh --so voip) =====
+Data:        2026-12-02 17:54:53
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T04
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+
+--- run.sh --so voip -t 10 (17:54:54)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T04/run
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+3) Medição (10 s): voip + sondas ef af41 be
+   à espera que terminem (~11 s)...
+
+===== Resumo (20261202_175454, teste_T04) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   0.014 ms  perda 0/782 (0.00 %)
+sonda ef   5211/udp (PC-VoIP)  RTT p50   0.331 ms  p95   0.605 ms  jitter   0.117 ms  perda 0/200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50   0.379 ms  p95   0.763 ms  jitter   0.218 ms  perda 0/200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50   0.322 ms  p95   0.534 ms  jitter   0.094 ms  perda 0/200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T04/run
+
+--- Critérios (17:55:07)
+[OK]    run.sh com código 0 (foi 0)
+[OK]    ficheiro meta.txt gravado
+[OK]    ficheiro resumo.txt gravado
+[OK]    ficheiro voip.json gravado
+[OK]    ficheiro rtt_ef.json gravado
+[OK]    ficheiro rtt_af41.json gravado
+[OK]    ficheiro rtt_be.json gravado
+[OK]    ficheiro rtt_ef.csv gravado
+[OK]    ficheiro rtt_af41.csv gravado
+[OK]    ficheiro rtt_be.csv gravado
+[OK]    sem 'server is busy' nos JSON/logs
+[OK]    JSON do iperf3 sem erro
+[OK]    débito recebido (Mbit/s) = 0.1001 (aceite: 0.090 a 0.110)
+[OK]    perda (%) = 0 (aceite: <= 1.0)
+[OK]    jitter (ms) = 0.0140 (aceite: <= 2.0)
+[OK]    sonda ef: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda ef: RTT p95 (ms) = 0.6050 (aceite: <= 5.0)
+[OK]    sonda af41: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda af41: RTT p95 (ms) = 0.7630 (aceite: <= 5.0)
+[OK]    sonda be: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda be: RTT p95 (ms) = 0.5340 (aceite: <= 5.0)
+[OK]    sonda ef: pacotes recebidos = 200 (aceite: >= 1)
+[INFO]  sonda ef: RTT p50 0.3310 ms, p95 0.6050 ms, perda 0.0000 %
+[OK]    sonda af41: pacotes recebidos = 200 (aceite: >= 1)
+[INFO]  sonda af41: RTT p50 0.3790 ms, p95 0.7630 ms, perda 0.0000 %
+[OK]    sonda be: pacotes recebidos = 200 (aceite: >= 1)
+[INFO]  sonda be: RTT p50 0.3220 ms, p95 0.5340 ms, perda 0.0000 %
+
+RESULTADO T04: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T04.txt

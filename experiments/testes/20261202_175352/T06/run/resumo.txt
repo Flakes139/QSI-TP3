@@ -1,0 +1,5 @@
+===== Resumo (20261202_175530, teste_T06) — tbf do gargalo: OK =====
+bulk   TCP  enviado    9.80 Mbit/s  recebido    9.51 Mbit/s  retransmissões 10
+sonda ef   5211/udp (PC-VoIP)  RTT p50  99.807 ms  p95 110.841 ms  jitter   1.792 ms  perda 0/200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  98.590 ms  p95 110.114 ms  jitter   1.720 ms  perda 0/200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  98.699 ms  p95 110.576 ms  jitter   1.722 ms  perda 0/200 (0.0 %)

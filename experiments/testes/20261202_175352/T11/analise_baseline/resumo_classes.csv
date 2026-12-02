@@ -1,0 +1,4 @@
+experiencia,repeticao,classe,protocolo,debito_mbps,debito_enviado_mbps,jitter_ms,perda_pct,pacotes,perdidos,retransmissoes,duracao_s,erro
+baseline,r1,voip,UDP,0.100095,0.100095,2.3665,0.127877,782,1,,10.1386,
+baseline,r1,video,UDP,4.9996,4.9996,2.88931,0.902458,5208,47,,10.1333,
+baseline,r1,bulk,TCP,6.57493,6.9163,,,,,40,17.0001,

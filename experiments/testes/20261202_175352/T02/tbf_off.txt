@@ -1,0 +1,4 @@
+Modo VM — sessão: /tmp/pycore.42195 — nó: R4-Monitor eth1
+[OK] tbf removido de R4-Monitor eth1
+tc qdisc show dev eth1 (R4-Monitor):
+  qdisc noqueue 0: root refcnt 2 

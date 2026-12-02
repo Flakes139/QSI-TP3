@@ -1,0 +1,4 @@
+experiencia,repeticao,sonda,origem,porta,enviados,recebidos,perda_pct,rtt_min_ms,rtt_media_ms,rtt_p50_ms,rtt_p95_ms,rtt_p99_ms,rtt_max_ms,jitter_ms
+run,r1,ef,PC-VoIP,5211,600,600,0,62.105,98.543,99.691,110.672,111.52,111.899,1.866
+run,r1,af41,PC-Video,5212,600,599,0.167,60.401,98.541,99.614,110.693,111.737,112.969,1.864
+run,r1,be,PC-Bulk,5213,600,599,0.167,62.448,98.424,99.406,110.657,111.577,112.054,1.908

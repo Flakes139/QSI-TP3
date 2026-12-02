@@ -1,0 +1,13 @@
+== R1-Firewall: iptables -S FORWARD
+-P FORWARD ACCEPT
+
+== R2-Classifier: iptables -t mangle -S
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+
+== R3-Policer: tc qdisc show dev eth1
+qdisc noqueue 0: root refcnt 2 
+

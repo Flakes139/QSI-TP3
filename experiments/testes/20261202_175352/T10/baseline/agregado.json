@@ -1,0 +1,198 @@
+{
+  "repeticoes": [
+    "r1"
+  ],
+  "metricas": {
+    "voip.debito_mbps": {
+      "n": 1,
+      "media": 0.10009461869426202,
+      "desvio": 0.0,
+      "valores": [
+        0.10009461869426202
+      ]
+    },
+    "voip.jitter_ms": {
+      "n": 1,
+      "media": 2.3665042451906455,
+      "desvio": 0.0,
+      "valores": [
+        2.3665042451906455
+      ]
+    },
+    "voip.perda_pct": {
+      "n": 1,
+      "media": 0.1278772378516624,
+      "desvio": 0.0,
+      "valores": [
+        0.1278772378516624
+      ]
+    },
+    "video.debito_mbps": {
+      "n": 1,
+      "media": 4.999595506835934,
+      "desvio": 0.0,
+      "valores": [
+        4.999595506835934
+      ]
+    },
+    "video.jitter_ms": {
+      "n": 1,
+      "media": 2.8893088109207703,
+      "desvio": 0.0,
+      "valores": [
+        2.8893088109207703
+      ]
+    },
+    "video.perda_pct": {
+      "n": 1,
+      "media": 0.9024577572964669,
+      "desvio": 0.0,
+      "valores": [
+        0.9024577572964669
+      ]
+    },
+    "bulk.debito_mbps": {
+      "n": 1,
+      "media": 6.574928063650187,
+      "desvio": 0.0,
+      "valores": [
+        6.574928063650187
+      ]
+    },
+    "bulk.retransmissoes": {
+      "n": 1,
+      "media": 40,
+      "desvio": 0.0,
+      "valores": [
+        40
+      ]
+    },
+    "sonda_ef.rtt_p50_ms": {
+      "n": 1,
+      "media": 100.854,
+      "desvio": 0.0,
+      "valores": [
+        100.854
+      ]
+    },
+    "sonda_ef.rtt_p95_ms": {
+      "n": 1,
+      "media": 110.435,
+      "desvio": 0.0,
+      "valores": [
+        110.435
+      ]
+    },
+    "sonda_ef.jitter_ms": {
+      "n": 1,
+      "media": 1.872,
+      "desvio": 0.0,
+      "valores": [
+        1.872
+      ]
+    },
+    "sonda_ef.perda_pct": {
+      "n": 1,
+      "media": 0.0,
+      "desvio": 0.0,
+      "valores": [
+        0.0
+      ]
+    },
+    "sonda_af41.rtt_p50_ms": {
+      "n": 1,
+      "media": 100.683,
+      "desvio": 0.0,
+      "valores": [
+        100.683
+      ]
+    },
+    "sonda_af41.rtt_p95_ms": {
+      "n": 1,
+      "media": 110.558,
+      "desvio": 0.0,
+      "valores": [
+        110.558
+      ]
+    },
+    "sonda_af41.jitter_ms": {
+      "n": 1,
+      "media": 1.874,
+      "desvio": 0.0,
+      "valores": [
+        1.874
+      ]
+    },
+    "sonda_af41.perda_pct": {
+      "n": 1,
+      "media": 0.0,
+      "desvio": 0.0,
+      "valores": [
+        0.0
+      ]
+    },
+    "sonda_be.rtt_p50_ms": {
+      "n": 1,
+      "media": 100.519,
+      "desvio": 0.0,
+      "valores": [
+        100.519
+      ]
+    },
+    "sonda_be.rtt_p95_ms": {
+      "n": 1,
+      "media": 110.699,
+      "desvio": 0.0,
+      "valores": [
+        110.699
+      ]
+    },
+    "sonda_be.jitter_ms": {
+      "n": 1,
+      "media": 2.103,
+      "desvio": 0.0,
+      "valores": [
+        2.103
+      ]
+    },
+    "sonda_be.perda_pct": {
+      "n": 1,
+      "media": 0.0,
+      "desvio": 0.0,
+      "valores": [
+        0.0
+      ]
+    },
+    "tbf.descartes": {
+      "n": 1,
+      "media": 88,
+      "desvio": 0.0,
+      "valores": [
+        88
+      ]
+    }
+  },
+  "limites": {
+    "VoIP jitter": {
+      "valor": 2.3665042451906455,
+      "limite": 30.0,
+      "estado": "dentro do limite"
+    },
+    "VoIP perda": {
+      "valor": 0.1278772378516624,
+      "limite": 1.0,
+      "estado": "dentro do limite"
+    },
+    "VoIP latência (RTT p95 da sonda EF)": {
+      "valor": 110.435,
+      "limite": 150.0,
+      "estado": "dentro do limite"
+    },
+    "Vídeo perda": {
+      "valor": 0.9024577572964669,
+      "limite": 1.0,
+      "estado": "dentro do limite"
+    }
+  },
+  "erros": []
+}

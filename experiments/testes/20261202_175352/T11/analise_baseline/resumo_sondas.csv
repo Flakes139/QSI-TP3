@@ -1,0 +1,4 @@
+experiencia,repeticao,sonda,origem,porta,enviados,recebidos,perda_pct,rtt_min_ms,rtt_media_ms,rtt_p50_ms,rtt_p95_ms,rtt_p99_ms,rtt_max_ms,jitter_ms
+baseline,r1,ef,PC-VoIP,5211,200,200,0,81.202,99.232,100.854,110.435,111.305,111.499,1.872
+baseline,r1,af41,PC-Video,5212,200,200,0,81.359,99.268,100.683,110.558,111.4,111.664,1.874
+baseline,r1,be,PC-Bulk,5213,200,200,0,75.81,99.256,100.519,110.699,111.257,111.84,2.103

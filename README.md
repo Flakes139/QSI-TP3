@@ -56,10 +56,14 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Gargalo testado com iperf3 (passo 4a): o limite do CORE só atua no sentido Servidor → clientes (9,61 Mbit/s); clientes → Servidor deu 654 Mbit/s (`experiments/connectivity/iperf_up.txt`, `iperf_down.txt`)
 - [x] Mitigação: tbf de 10 Mbit/s na eth1 do R4 (`scripts/bottleneck.sh`), verificado pelo `check_connectivity.sh`
 - [x] Gargalo validado nos dois sentidos com o tbf: 9,53 Mbit/s clientes → Servidor e 9,61 Mbit/s Servidor → clientes; conectividade com 61 OK, 0 FALHA (`experiments/connectivity/*_tbf.txt`, `check_20261122_021317.txt`); RTT sem carga ~0,45 ms (`ping_voip_sem_carga_20261122.txt`)
-- [x] Scripts de tráfego em `traffic/` (servidores iperf3, VoIP, Vídeo, Bulk, Intruso e lançador `run.sh`), ainda por testar na VM
-- [x] Sonda de RTT por classe (`traffic/rtt_probe.py`, eco UDP em 5211–5213), integrada no `servidor.sh` e no `run.sh`, ainda por testar na VM
-- [x] Script da baseline sem QoS (`scripts/baseline.sh`, 3 x 60 s, resumo agregado por classe com `scripts/baseline_resumo.py`), ainda por testar na VM
-- [ ] Baseline sem QoS executada na VM (passo 7)
+- [x] Scripts de tráfego em `traffic/` (servidores iperf3, VoIP, Vídeo, Bulk, Intruso e lançador `run.sh`), testados na VM: VoIP 0,100 Mbit/s, vídeo 5,00 Mbit/s e bulk 9,51 Mbit/s isolados, sem perda
+- [x] Sonda de RTT por classe (`traffic/rtt_probe.py`, eco UDP em 5211–5213), integrada no `servidor.sh` e no `run.sh`, testada na VM: p95 ~0,5–0,8 ms sem carga
+- [x] Script da baseline sem QoS (`scripts/baseline.sh`, 3 x 60 s, resumo agregado por classe com `scripts/baseline_resumo.py`), testado na VM num ensaio curto, com a deteção de VNFs ativas (código 3)
+- [x] Script de análise (`analysis/analisar.py`, passo 8): CSV tidy e gráficos por classe e sonda, com modo de comparação entre experiências, testado na VM sobre dados reais
+- [x] Bateria de testes no CORE (`testes/`, passo 8a): T01–T11 corridos na VM em 2026-12-02, 11/11 PASSOU (`experiments/testes/20261202_175352/RESUMO.txt`)
+- [x] Comportamento sem QoS observado (T08, 30 s): as sondas EF, AF41 e BE ficam todas com RTT p50 ~100 ms e p95 ~110 ms (fila do tbf cheia, sem diferenciação entre classes), contra ~0,4 ms sem carga
+- [ ] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s)
+- [ ] VNFs da cadeia (firewall, classificador, policer, monitor) e orquestração (passos 11–15)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -89,6 +93,14 @@ traffic/                   geração de tráfego e medição de RTT (passos 5 e 
   video.sh                 PC-Video: UDP 5 Mbit/s, para 5202
   bulk.sh                  PC-Bulk: TCP sem limite, para 5203
   intruso.sh               PC-Intruso: tentativas a 22/80/5201-5203 tcp, UDP e ping (--firewall para o passo 11)
+analysis/                  análise dos resultados (passo 8; corre fora do CORE)
+  analisar.py              JSON do iperf3 + sondas -> CSV tidy e gráficos PNG; --comparar et=pasta ...
+  tests/                   gerar_dados.py (dados fictícios com a estrutura real) e test_analisar.py (unittest)
+testes/                    bateria de testes no CORE (passo 8a; ver testes/README.md)
+  correr_todos.sh          corre T01..T11 (ou uma lista) e grava RESUMO.txt
+  T01_..T11_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
+                           baseline, análise
+  lib.sh, util.py          funções comuns e extração de métricas
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
                            gargalo (iperf_up.txt, iperf_down.txt; com o tbf: iperf_*_tbf.txt) e RTT sem carga
@@ -98,6 +110,9 @@ experiments/
   baseline/<AAAAMMDD_HHMMSS>/             resultados de scripts/baseline.sh: meta.txt, vnfs.txt, tbf_*.txt,
                                           r1/, r2/, ... (uma pasta do run.sh por repetição), resumo.txt,
                                           agregado.json, baseline.log
+  <pasta>/analise/                        saída de analysis/analisar.py (CSV e PNG)
+  comparacoes/<data>_<et1>_vs_<et2>/      saída de analisar.py --comparar
+  testes/<AAAAMMDD_HHMMSS>/               resultados da bateria de testes: RESUMO.txt, TXX.txt e TXX/
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
@@ -105,7 +120,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana), `analysis/`.
+Pastas previstas, criadas à medida que os passos avançam: `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana).
 
 ## Como usar
 
@@ -208,6 +223,31 @@ python3 /home/core/qsi/scripts/baseline_resumo.py /home/core/qsi/experiments/bas
 ```
 
 O script confirma a sessão (ping do PC-VoIP ao Servidor), aplica o tbf do gargalo e grava os contadores antes, depois de cada repetição e no fim, e confirma que nenhuma VNF está ativa (R1 sem regras FORWARD além de ACCEPT, R2 sem regras mangle, R3 eth1 sem qdisc de QoS); se houver, aborta com código 3. Depois arranca o Servidor e corre o `traffic/run.sh` N vezes (`--etiqueta baseline_rK`), com uma pausa entre repetições (`-p`, 15 s por omissão). No fim mostra, por classe e por sonda, a média e o desvio entre repetições do débito, perda, jitter e RTT p50/p95, e compara com os limites da proposta. Tudo fica em `experiments/baseline/<AAAAMMDD_HHMMSS>/`; basta fazer commit dessa pasta.
+
+### Análise dos resultados (passo 8)
+
+Corre fora do CORE, sobre pastas já gravadas, na VM (sem sudo) ou no Windows. Precisa de Python 3.7+ e do matplotlib para os gráficos (`sudo apt install python3-matplotlib` na VM, `pip install matplotlib` no Windows); sem matplotlib gera só os CSV.
+
+```bash
+python3 /home/core/qsi/analysis/analisar.py /home/core/qsi/experiments/baseline/<data>       # -> <pasta>/analise/
+python3 /home/core/qsi/analysis/analisar.py /home/core/qsi/experiments/traffic/<data> -o /tmp/a
+python3 /home/core/qsi/analysis/analisar.py --comparar baseline=/home/core/qsi/experiments/baseline/<X> \
+    cadeia=/home/core/qsi/experiments/<...>/<Y>                    # -> experiments/comparacoes/<data>_baseline_vs_cadeia/
+python3 -m unittest discover -s analysis/tests -v                  # teste sobre dados fictícios
+```
+
+Gera `resumo_classes.csv`, `resumo_sondas.csv`, `series_iperf.csv` (1 s), `rtt_pacotes.csv`, `tbf.csv` e `agregado.csv`, e os gráficos `debito_tempo.png`, `rtt_tempo.png`, `rtt_cdf.png` e `perda_jitter.png`. Este último tem as linhas dos requisitos: VoIP jitter ≤ 30 ms, perda ≤ 1 % e RTT ≤ 150 ms.
+
+### Testes no CORE
+
+Com a sessão em Start (~40 s), num terminal da VM fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T11 (~5 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
+```
+
+Cada teste mostra `[OK]`/`[FALHA]` por verificação e termina com `RESULTADO TXX: PASSOU` ou `FALHOU (motivo)`. Tudo fica em `experiments/testes/<data>/`, com o resumo em `RESUMO.txt`. A lista dos testes e os critérios estão em [`testes/README.md`](testes/README.md). Para reportar, basta fazer commit dessa pasta.
 
 ## Agente `tp3-executor`
 

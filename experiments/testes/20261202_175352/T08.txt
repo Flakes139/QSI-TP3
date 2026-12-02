@@ -1,0 +1,64 @@
+===== T08 — Sondas de RTT com carga (3 classes, sem QoS) =====
+Data:        2026-12-02 17:56:14
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T08
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+
+--- run.sh -t 30 (todas as classes + 3 sondas) (17:56:15)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T08/run
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (37 s; as outras classes começam daqui a 5 s)...
+3) Medição (30 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~32 s)...
+
+===== Resumo (20261202_175615, teste_T08) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   3.228 ms  perda 2/2344 (0.09 %)
+video  UDP    4.998 Mbit/s  jitter   2.638 ms  perda 74/15625 (0.47 %)
+bulk   TCP  enviado    5.56 Mbit/s  recebido    5.43 Mbit/s  retransmissões 46
+sonda ef   5211/udp (PC-VoIP)  RTT p50  99.691 ms  p95 110.672 ms  jitter   1.866 ms  perda 0/600 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  99.614 ms  p95 110.693 ms  jitter   1.864 ms  perda 1/600 (0.167 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  99.406 ms  p95 110.657 ms  jitter   1.908 ms  perda 1/600 (0.167 %)
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T08/run
+
+--- Critérios (17:56:55)
+[OK]    run.sh com código 0 (foi 0)
+[OK]    voip.json sem erro
+[OK]    VoIP: débito recebido (Mbit/s) = 0.1000 (aceite: >= 0.08)
+[INFO]  VoIP: perda 0.0853 %, jitter 3.2281 ms
+[OK]    video.json sem erro
+[OK]    Vídeo: débito recebido (Mbit/s) = 4.9984 (aceite: >= 3.5)
+[INFO]  Vídeo: perda 0.4736 %, jitter 2.6384 ms
+[OK]    bulk.json sem erro
+[OK]    Bulk: débito recebido (Mbit/s) = 5.4309 (aceite: 2.0 a 7.0)
+[INFO]  Bulk: retransmissões 46
+[OK]    sonda ef: RTT p50 (ms) = 99.6910 (aceite: >= 10)
+[OK]    sonda ef: RTT p95 (ms) = 110.6720 (aceite: <= 150)
+[OK]    sonda ef: perda (%) = 0.0000 (aceite: <= 20)
+[OK]    sonda ef: linhas do CSV = 600 (aceite: 570 a 631)
+[OK]    sonda af41: RTT p50 (ms) = 99.6140 (aceite: >= 10)
+[OK]    sonda af41: RTT p95 (ms) = 110.6930 (aceite: <= 150)
+[OK]    sonda af41: perda (%) = 0.1670 (aceite: <= 20)
+[OK]    sonda af41: linhas do CSV = 600 (aceite: 570 a 631)
+[OK]    sonda be: RTT p50 (ms) = 99.4060 (aceite: >= 10)
+[OK]    sonda be: RTT p95 (ms) = 110.6570 (aceite: <= 150)
+[OK]    sonda be: perda (%) = 0.1670 (aceite: <= 20)
+[OK]    sonda be: linhas do CSV = 600 (aceite: 570 a 631)
+[OK]    RTT p50 parecidos entre as sondas (max/min) = 1.0029 (aceite: <= 3)
+[INFO]  descartes no tbf durante o teste: 124
+
+RESULTADO T08: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T08.txt

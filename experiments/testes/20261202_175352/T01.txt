@@ -1,0 +1,24 @@
+===== T01 — Topologia, OSPF e conectividade (check_connectivity.sh) =====
+Data:        2026-12-02 17:53:52
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T01
+Sessão:      /tmp/pycore.42195
+
+--- Gargalo (17:53:52)
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+
+--- check_connectivity.sh (o output completo fica em T01/check.txt) (17:53:52)
+  === Resumo: 61 OK, 0 FALHA, 0 AVISO ===
+
+--- Critérios (17:54:03)
+[OK]    check_connectivity.sh terminou com código 0 (foi 0)
+[OK]    linha de resumo presente
+[OK]    verificações [OK] = 61 (aceite: >= 61)
+[OK]    verificações [FALHA] = 0 (aceite: <= 0)
+[OK]    verificações [AVISO] = 0 (aceite: <= 0)
+[OK]    routers com os vizinhos OSPF Full esperados = 4 (aceite: >= 4)
+[OK]    tbf de 10 Mbit/s no R4 eth1 detetado
+[OK]    limite de 10 Mbit/s do CORE no host detetado
+
+RESULTADO T01: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T01.txt

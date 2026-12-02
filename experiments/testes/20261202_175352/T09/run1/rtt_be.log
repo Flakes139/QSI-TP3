@@ -1,0 +1,2 @@
+[sonda be] PC-Bulk -> 10.0.2.10:5213/udp, 20 pkt/s, 64 B, 20.0 s, timeout 1.0 s
+[sonda be] enviados 400, recebidos 400, perda 0.000 %, RTT p50 98.413 p95 110.616 p99 112.516 max 178.239 ms, jitter 3.008 ms, duplicados 0, fora de ordem 0, tardios 0

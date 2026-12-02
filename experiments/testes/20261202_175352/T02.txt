@@ -1,0 +1,41 @@
+===== T02 — Gargalo de 10 Mbit/s nos dois sentidos (tbf e limite do CORE) =====
+Data:        2026-12-02 17:54:06
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T02
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+
+--- 1) tbf no R4 eth1 (aplicado duas vezes: idempotência) (17:54:07)
+[OK]    bottleneck.sh (1.ª vez) com código 0 (foi 0)
+[OK]    bottleneck.sh (2.ª vez) com código 0 (foi 0)
+  qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+[OK]    qdiscs tbf na raiz da eth1 do R4 = 1 (aceite: 1 a 1)
+[OK]    tbf com rate 10Mbit
+
+--- 2) Limite do CORE no host (veth do l9) (17:54:07)
+[OK]    qdisc de 10 Mbit/s numa interface do host: dev veth8.1.77 
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 3) PC-Bulk -> Servidor, TCP 10 s, com tbf (17:54:08)
+[OK]    iperf3 sem erro (código 0)
+[OK]    débito receiver (Mbit/s) = 9.5198 (aceite: 8.5 a 10.3)
+[INFO]  retransmissões: 7
+[OK]    pacotes que passaram no tbf durante o teste = 8438 (aceite: >= 1000)
+[INFO]  descartes no tbf: antes 0, depois 7
+
+--- 4) Servidor -> PC-Bulk (iperf3 -R), TCP 10 s, limite do CORE (17:54:18)
+[OK]    iperf3 -R sem erro (código 0)
+[OK]    débito receiver (Mbit/s) = 9.6111 (aceite: 8.5 a 10.3)
+
+--- 5) PC-Bulk -> Servidor sem tbf (bottleneck.sh --off), TCP 10 s (17:54:31)
+[OK]    iperf3 sem erro (código 0)
+[OK]    débito receiver sem tbf (Mbit/s) = 1295.5756 (aceite: >= 20)
+
+--- Repor o tbf (17:54:41)
+[OK]    tbf reposto (código 0)
+
+--- Limpeza
+  bash '/home/core/qsi/scripts/bottleneck.sh' --sessao '/tmp/pycore.42195'
+
+RESULTADO T02: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T02.txt

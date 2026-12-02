@@ -1,0 +1,31 @@
+===== Resumo da bateria de testes (20261202_175352) =====
+Repositório: /home/core/qsi (commit a6d8c31)
+Sessão:      /tmp/pycore.42195
+Duração:     294 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T01_conectividade        PASSOU                11s
+T02_gargalo              PASSOU                35s
+T03_servidor             PASSOU                 6s
+T04_voip                 PASSOU                15s
+T05_video                PASSOU                15s
+T06_bulk                 PASSOU                21s
+T07_rtt_sem_carga        PASSOU                18s
+T08_rtt_com_carga        PASSOU                41s
+T09_run_intruso          PASSOU                51s
+T10_baseline             PASSOU                45s
+T11_analise              PASSOU                 6s
+
+RESULTADO T01: PASSOU
+RESULTADO T02: PASSOU
+RESULTADO T03: PASSOU
+RESULTADO T04: PASSOU
+RESULTADO T05: PASSOU
+RESULTADO T06: PASSOU
+RESULTADO T07: PASSOU
+RESULTADO T08: PASSOU
+RESULTADO T09: PASSOU
+RESULTADO T10: PASSOU
+RESULTADO T11: PASSOU
+Total: 11 passaram, 0 falharam, 0 com erro de ambiente

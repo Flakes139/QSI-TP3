@@ -1,0 +1,13 @@
+Intruso: PC-Intruso -> 10.0.2.10  (2026-12-02 17:57:09)
+--- TCP ---
+  [PASSA] 22/tcp: ligação aceite
+  [PASSA] 80/tcp: recusada pelo Servidor (RST: chegou lá, mas não há serviço)
+  [PASSA] 5201/tcp: ligação aceite
+  [PASSA] 5202/tcp: ligação aceite
+  [PASSA] 5203/tcp: ligação aceite
+--- UDP ---
+  [INFO]  5201/udp: 20 datagramas enviados (UDP sem resposta; confirmar no R1 com iptables -vnL FORWARD)
+  [INFO]  5202/udp: 20 datagramas enviados (UDP sem resposta; confirmar no R1 com iptables -vnL FORWARD)
+--- ICMP ---
+  [PASSA] ping 10.0.2.10: 0% packet loss
+=== Resumo: 6 tentativa(s) passaram, 0 bloqueada(s) ===

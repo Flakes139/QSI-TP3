@@ -1,0 +1,5 @@
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+[OK] servidores iperf3 parados nas portas 5201 5202 5203
+[OK] eco das sondas de RTT parado (5211 5212 5213/udp)

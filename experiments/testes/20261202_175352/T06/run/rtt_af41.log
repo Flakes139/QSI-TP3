@@ -1,0 +1,2 @@
+[sonda af41] PC-Video -> 10.0.2.10:5212/udp, 20 pkt/s, 64 B, 10.0 s, timeout 1.0 s
+[sonda af41] enviados 200, recebidos 200, perda 0.000 %, RTT p50 98.590 p95 110.114 p99 112.375 max 113.465 ms, jitter 1.720 ms, duplicados 0, fora de ordem 0, tardios 0

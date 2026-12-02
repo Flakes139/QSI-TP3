@@ -1,0 +1,2 @@
+[sonda ef] PC-VoIP -> 10.0.2.10:5211/udp, 20 pkt/s, 64 B, 20.0 s, timeout 1.0 s
+[sonda ef] enviados 400, recebidos 400, perda 0.000 %, RTT p50 98.654 p95 110.683 p99 112.067 max 170.736 ms, jitter 2.764 ms, duplicados 0, fora de ordem 0, tardios 0

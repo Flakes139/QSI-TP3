@@ -1,0 +1,17 @@
+Data:           2026-12-02 17:57:29
+Sessão:         /tmp/pycore.42195
+Repositório:    /home/core/qsi
+Commit:         a6d8c31
+Etiqueta:       teste_T09b
+Classes:        voip video bulk
+Duração:        10 s (bulk: 17 s, começa 5 s antes)
+VoIP:           10.0.2.10:5201/udp 100K, payload 160 B
+Vídeo:          10.0.2.10:5202/udp 5M, payload 1200 B
+Bulk:           10.0.2.10:5203/tcp, taxa 0 (0 = sem limite)
+Sonda ef        PC-VoIP -> 10.0.2.10:5211/udp, 20 pkt/s, 64 B, timeout 1 s
+Sonda af41      PC-Video -> 10.0.2.10:5212/udp, 20 pkt/s, 64 B, timeout 1 s
+Sonda be        PC-Bulk -> 10.0.2.10:5213/udp, 20 pkt/s, 64 B, timeout 1 s
+Ping:           não (usar --ping)
+tbf gargalo:    OK
+tc qdisc show dev eth1 (R4-Monitor):
+  qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 

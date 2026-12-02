@@ -1,0 +1,29 @@
+Experiência:    baseline (sem QoS), passos 6 e 7
+Data:           2026-12-02 17:57:55
+Sessão:         /tmp/pycore.42195
+Repositório:    /home/core/qsi
+Commit:         a6d8c31 (com alterações locais)
+Kernel:         5.15.0-139-generic
+CORE:           usage: core-daemon [-h] [-f CONFIGFILE] [-p PORT] [--ovs]
+iperf3:         iperf 3.7 (cJSON 1.5.2)
+python3:        Python 3.8.10
+tc:             tc utility, iproute2-ss200127
+Repetições:     1
+Duração:        10 s por repetição (bulk começa antes: ver rK/meta.txt)
+Pausa:          0 s entre repetições
+Intruso:        não
+Etiquetas:      baseline_r1 .. baseline_r1
+tbf aplicado:   sim (bottleneck.sh)
+--forcar:       não
+VNFs:
+  ok: R1-Firewall: filter FORWARD só com ACCEPT
+  ok: R2-Classifier: tabela mangle vazia (sem marcação DSCP)
+  ok: R3-Policer eth1: sem qdisc de QoS (noqueue)
+tc -s qdisc show dev eth1 (R4-Monitor), antes:
+  Modo VM — sessão: /tmp/pycore.42195 — nó: R4-Monitor eth1
+  tc -s qdisc show dev eth1 (R4-Monitor):
+    qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+     Sent 130081308 bytes 103431 pkt (dropped 325, overlimits 181934 requeues 0) 
+     backlog 0b 0p requeues 0
+tc qdisc show dev eth1 (R3-Policer):
+  qdisc noqueue 0: root refcnt 2 

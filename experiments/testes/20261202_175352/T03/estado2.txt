@@ -1,0 +1,6 @@
+[FALHA] nada à escuta em 5201/tcp
+[FALHA] nada à escuta em 5202/tcp
+[FALHA] nada à escuta em 5203/tcp
+[FALHA] nada à escuta em 5211/udp (eco da sonda de RTT; ver /tmp/qsi-rtt/eco.log)
+[FALHA] nada à escuta em 5212/udp (eco da sonda de RTT; ver /tmp/qsi-rtt/eco.log)
+[FALHA] nada à escuta em 5213/udp (eco da sonda de RTT; ver /tmp/qsi-rtt/eco.log)

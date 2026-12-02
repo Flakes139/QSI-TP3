@@ -1,0 +1,96 @@
+===== T03 — servidor.sh: arranque, idempotência, --estado, --parar =====
+Data:        2026-12-02 17:54:44
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T03
+Sessão:      /tmp/pycore.42195
+
+--- 1) Arranque (17:54:44)
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  Servidor Servidor (10.0.2.10):
+  [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    eco da sonda de RTT à escuta em 5211/udp
+  [OK]    eco da sonda de RTT à escuta em 5212/udp
+  [OK]    eco da sonda de RTT à escuta em 5213/udp
+[OK]    servidor.sh com código 0 (foi 0)
+[OK]    linhas [OK] do servidor.sh = 6 (aceite: 6 a 6)
+[OK]    5201/tcp à escuta (ss)
+[OK]    5202/tcp à escuta (ss)
+[OK]    5203/tcp à escuta (ss)
+[OK]    5211/udp à escuta (ss)
+[OK]    5212/udp à escuta (ss)
+[OK]    5213/udp à escuta (ss)
+
+--- 2) Idempotência (2.º arranque seguido) (17:54:45)
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  Servidor Servidor (10.0.2.10):
+  [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    eco da sonda de RTT à escuta em 5211/udp
+  [OK]    eco da sonda de RTT à escuta em 5212/udp
+  [OK]    eco da sonda de RTT à escuta em 5213/udp
+[OK]    servidor.sh com código 0 (foi 0)
+[OK]    linhas [OK] do servidor.sh = 6 (aceite: 6 a 6)
+[OK]    5201/tcp à escuta (ss)
+[OK]    5202/tcp à escuta (ss)
+[OK]    5203/tcp à escuta (ss)
+[OK]    5211/udp à escuta (ss)
+[OK]    5212/udp à escuta (ss)
+[OK]    5213/udp à escuta (ss)
+[OK]    processos iperf3 -s = 3 (aceite: 3 a 3)
+[OK]    processos do eco (rtt_probe.py servidor) = 1 (aceite: 1 a 1)
+
+--- 3) --estado (17:54:46)
+  [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    eco da sonda de RTT à escuta em 5211/udp
+  [OK]    eco da sonda de RTT à escuta em 5212/udp
+  [OK]    eco da sonda de RTT à escuta em 5213/udp
+[OK]    --estado com código 0 com tudo à escuta (foi 0)
+
+--- 4) --parar (17:54:46)
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+  [OK] servidores iperf3 parados nas portas 5201 5202 5203
+  [OK] eco das sondas de RTT parado (5211 5212 5213/udp)
+[OK]    --parar com código 0 (foi 0)
+[OK]    processos iperf3 -s depois de --parar = 0 (aceite: 0 a 0)
+[OK]    processos do eco depois de --parar = 0 (aceite: 0 a 0)
+[OK]    5201/tcp livre (ss)
+[OK]    5202/tcp livre (ss)
+[OK]    5203/tcp livre (ss)
+[OK]    5211/udp livre (ss)
+[OK]    5212/udp livre (ss)
+[OK]    5213/udp livre (ss)
+[OK]    --estado com código 1 depois de --parar (foi 1)
+
+--- 5) Arranque de novo (17:54:48)
+  Servidor Servidor (10.0.2.10):
+  [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+  [OK]    eco da sonda de RTT à escuta em 5211/udp
+  [OK]    eco da sonda de RTT à escuta em 5212/udp
+  [OK]    eco da sonda de RTT à escuta em 5213/udp
+[OK]    servidor.sh com código 0 (foi 0)
+[OK]    linhas [OK] do servidor.sh = 6 (aceite: 6 a 6)
+[OK]    5201/tcp à escuta (ss)
+[OK]    5202/tcp à escuta (ss)
+[OK]    5203/tcp à escuta (ss)
+[OK]    5211/udp à escuta (ss)
+[OK]    5212/udp à escuta (ss)
+[OK]    5213/udp à escuta (ss)
+
+--- Limpeza
+  vcmd -c '/tmp/pycore.42195/Servidor' -- bash '/home/core/qsi/traffic/servidor.sh'
+
+RESULTADO T03: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T03.txt

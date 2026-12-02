@@ -1,0 +1,30 @@
+{
+  "classe": "af41",
+  "origem": "PC-Video",
+  "servidor": "10.0.2.10",
+  "porta": 5212,
+  "taxa_pps": 20.0,
+  "tamanho_bytes": 64,
+  "duracao_s": 30.0,
+  "timeout_s": 1.0,
+  "inicio_unix": 1796234183.14909,
+  "interrompido": false,
+  "enviados": 600,
+  "recebidos": 599,
+  "perdidos": 1,
+  "perda_pct": 0.167,
+  "tardios": 0,
+  "duplicados": 0,
+  "fora_de_ordem": 0,
+  "invalidos": 0,
+  "recusados_icmp": 0,
+  "rtt_ms": {
+    "min": 60.401,
+    "media": 98.541,
+    "p50": 99.614,
+    "p95": 110.693,
+    "p99": 111.737,
+    "max": 112.969
+  },
+  "jitter_ms": 1.864
+}

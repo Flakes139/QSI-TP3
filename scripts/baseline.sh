@@ -48,6 +48,8 @@
 #   --forcar              continua mesmo que encontre VNFs ativas (fica registado)
 #   --nao-aplicar-tbf     não aplica o tbf: só verifica que existe (aborta se faltar)
 #   --sessao DIR          diretório da sessão CORE (omissão: o /tmp/pycore.* mais recente)
+#   --saida DIR           grava os resultados em DIR (criada se não existir) em vez de
+#                         experiments/baseline/<AAAAMMDD_HHMMSS>/ (usado por testes/)
 #   -h | --help           esta ajuda
 #
 # Código de saída: 0 se todas as repetições terminarem sem erro, 1 se alguma
@@ -86,6 +88,7 @@ INTRUSO=0
 FORCAR=0
 APLICAR_TBF=1
 SESS=""
+SAIDA=""
 
 usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
@@ -98,6 +101,7 @@ while [ $# -gt 0 ]; do
     --forcar)         FORCAR=1; shift ;;
     --nao-aplicar-tbf) APLICAR_TBF=0; shift ;;
     --sessao)         SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
+    --saida)          SAIDA="${2:?falta o diretório de saída}"; shift 2 ;;
     -h|--help)        usage; exit 0 ;;
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -131,8 +135,14 @@ done
 no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- "$@"; }
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
-OUT="$OUT_BASE/$STAMP"
-mkdir -p "$OUT"
+if [ -n "$SAIDA" ]; then
+  mkdir -p "$SAIDA"
+  OUT="$(cd "$SAIDA" && pwd)"
+  OUT_BASE="$(dirname "$OUT")"
+else
+  OUT="$OUT_BASE/$STAMP"
+  mkdir -p "$OUT"
+fi
 
 fix_owner() {
   if [ -n "${SUDO_USER:-}" ]; then

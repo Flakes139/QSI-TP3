@@ -1,0 +1,110 @@
+===== T09 — run.sh completo com intruso e 2 execuções seguidas =====
+Data:        2026-12-02 17:56:58
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T09
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+
+--- 1) run.sh --intruso -t 20 (17:57:00)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T09/run1
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (27 s; as outras classes começam daqui a 5 s)...
+3) Medição (20 s): voip video bulk + sondas ef af41 be
+4) Intruso a tentar serviços não autorizados...
+   à espera que terminem (~22 s)...
+
+===== Resumo (20261202_175700, teste_T09a) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   3.048 ms  perda 1/1563 (0.06 %)
+video  UDP    4.997 Mbit/s  jitter   2.879 ms  perda 56/10415 (0.54 %)
+bulk   TCP  enviado    6.03 Mbit/s  recebido    5.79 Mbit/s  retransmissões 45
+sonda ef   5211/udp (PC-VoIP)  RTT p50  98.654 ms  p95 110.683 ms  jitter   2.764 ms  perda 0/400 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  98.572 ms  p95 110.759 ms  jitter   2.779 ms  perda 0/400 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  98.413 ms  p95 110.616 ms  jitter   3.008 ms  perda 0/400 (0.0 %)
+intruso === Resumo: 6 tentativa(s) passaram, 0 bloqueada(s) ===
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T09/run1
+
+--- 2) run.sh -t 10 (logo a seguir, sem pausa) (17:57:29)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T09/run2
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (17 s; as outras classes começam daqui a 5 s)...
+3) Medição (10 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~12 s)...
+
+===== Resumo (20261202_175729, teste_T09b) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   4.178 ms  perda 0/782 (0.00 %)
+video  UDP    5.000 Mbit/s  jitter   2.961 ms  perda 46/5208 (0.88 %)
+bulk   TCP  enviado    6.91 Mbit/s  recebido    6.57 Mbit/s  retransmissões 43
+sonda ef   5211/udp (PC-VoIP)  RTT p50 100.659 ms  p95 110.769 ms  jitter   1.847 ms  perda 0/200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50 100.831 ms  p95 110.765 ms  jitter   1.836 ms  perda 0/200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50 100.789 ms  p95 110.892 ms  jitter   1.908 ms  perda 0/200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T09/run2
+
+--- Critérios (17:57:48)
+[OK]    1.ª execução: run.sh com código 0 (foi 0)
+[OK]    1.ª execução: meta.txt gravado
+[OK]    1.ª execução: resumo.txt gravado
+[OK]    1.ª execução: servidor.txt gravado
+[OK]    1.ª execução: voip.json gravado
+[OK]    1.ª execução: video.json gravado
+[OK]    1.ª execução: bulk.json gravado
+[OK]    1.ª execução: rtt_ef.json gravado
+[OK]    1.ª execução: rtt_af41.json gravado
+[OK]    1.ª execução: rtt_be.json gravado
+[OK]    1.ª execução: rtt_ef.csv gravado
+[OK]    1.ª execução: rtt_af41.csv gravado
+[OK]    1.ª execução: rtt_be.csv gravado
+[OK]    1.ª execução: voip.json sem erro
+[OK]    1.ª execução: video.json sem erro
+[OK]    1.ª execução: bulk.json sem erro
+[OK]    1.ª execução: sem 'server is busy'
+[OK]    1.ª execução: resumo sem [FALHA]
+[OK]    1.ª execução: intruso.txt gravado
+[OK]    1.ª execução: linha '=== Resumo' do intruso presente
+[OK]    intruso: tentativas que passaram (sem firewall) = 6 (aceite: >= 1)
+[INFO]  intruso: 6 passaram, 0 bloqueadas
+[OK]    2.ª execução: run.sh com código 0 (foi 0)
+[OK]    2.ª execução: meta.txt gravado
+[OK]    2.ª execução: resumo.txt gravado
+[OK]    2.ª execução: servidor.txt gravado
+[OK]    2.ª execução: voip.json gravado
+[OK]    2.ª execução: video.json gravado
+[OK]    2.ª execução: bulk.json gravado
+[OK]    2.ª execução: rtt_ef.json gravado
+[OK]    2.ª execução: rtt_af41.json gravado
+[OK]    2.ª execução: rtt_be.json gravado
+[OK]    2.ª execução: rtt_ef.csv gravado
+[OK]    2.ª execução: rtt_af41.csv gravado
+[OK]    2.ª execução: rtt_be.csv gravado
+[OK]    2.ª execução: voip.json sem erro
+[OK]    2.ª execução: video.json sem erro
+[OK]    2.ª execução: bulk.json sem erro
+[OK]    2.ª execução: sem 'server is busy'
+[OK]    2.ª execução: resumo sem [FALHA]
+
+RESULTADO T09: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T09.txt

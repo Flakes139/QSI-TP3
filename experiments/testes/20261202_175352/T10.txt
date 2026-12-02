@@ -1,0 +1,229 @@
+===== T10 — baseline.sh curto, deteção de VNF ativa e limpeza =====
+Data:        2026-12-02 17:57:52
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T10
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+
+--- 1) baseline.sh -n 1 -t 10 -p 0 (sem VNFs) (17:57:53)
+Baseline sem QoS — sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline
+Repetições: 1 x 10 s, pausa 0 s
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2031ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)...
+   [OK] R1-Firewall: filter FORWARD só com ACCEPT
+   [OK] R2-Classifier: tabela mangle vazia (sem marcação DSCP)
+   [OK] R3-Policer eth1: sem qdisc de QoS (noqueue)
+4) Servidor: iperf3 e eco das sondas...
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+
+5) Repetição 1/1 (17:57:57)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline/r1
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (17 s; as outras classes começam daqui a 5 s)...
+3) Medição (10 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~12 s)...
+
+===== Resumo (20261202_175757, baseline_r1) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   2.367 ms  perda 1/782 (0.13 %)
+video  UDP    5.000 Mbit/s  jitter   2.889 ms  perda 47/5208 (0.90 %)
+bulk   TCP  enviado    6.92 Mbit/s  recebido    6.57 Mbit/s  retransmissões 40
+sonda ef   5211/udp (PC-VoIP)  RTT p50 100.854 ms  p95 110.435 ms  jitter   1.872 ms  perda 0/200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50 100.683 ms  p95 110.558 ms  jitter   1.874 ms  perda 0/200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50 100.519 ms  p95 110.699 ms  jitter   2.103 ms  perda 0/200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline/r1
+
+===== Resumo agregado: baseline (1 repetição(ões): r1) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100]
+VoIP               jitter ms                  2.367 ± 0.000     [2.367]
+VoIP               perda %                     0.13 ± 0.00      [0.13]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000]
+Vídeo              jitter ms                  2.889 ± 0.000     [2.889]
+Vídeo              perda %                     0.90 ± 0.00      [0.90]
+Bulk  (TCP, BE)    débito Mbit/s              6.575 ± 0.000     [6.575]
+Bulk               retransmissões                40 ± 0         [40]
+Sonda EF           RTT p50 ms               100.854 ± 0.000     [100.854]
+Sonda EF           RTT p95 ms               110.435 ± 0.000     [110.435]
+Sonda EF           jitter ms                  1.872 ± 0.000     [1.872]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00]
+Sonda AF41         RTT p50 ms               100.683 ± 0.000     [100.683]
+Sonda AF41         RTT p95 ms               110.558 ± 0.000     [110.558]
+Sonda AF41         jitter ms                  1.874 ± 0.000     [1.874]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00]
+Sonda BE           RTT p50 ms               100.519 ± 0.000     [100.519]
+Sonda BE           RTT p95 ms               110.699 ± 0.000     [110.699]
+Sonda BE           jitter ms                  2.103 ± 0.000     [2.103]
+Sonda BE           perda %                     0.00 ± 0.00      [0.00]
+tbf R4 eth1        pacotes descartados           88 ± 0         [88]
+* sem VNFs o R2 não marca DSCP: todo o tráfego é BE; as etiquetas indicam a classe que representa
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 2.367 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.128 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)       110.435 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.902 %  (limite 1 %): dentro do limite
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline
+[OK]    baseline.sh com código 0 (foi 0)
+[OK]    meta.txt gravado
+[OK]    vnfs.txt gravado
+[OK]    tbf_antes.txt gravado
+[OK]    tbf_r1.txt gravado
+[OK]    tbf_depois.txt gravado
+[OK]    servidor.txt gravado
+[OK]    resumo.txt gravado
+[OK]    agregado.json gravado
+[OK]    baseline.log gravado
+[OK]    r1/voip.json gravado
+[OK]    r1/video.json gravado
+[OK]    r1/bulk.json gravado
+[OK]    r1/rtt_ef.json gravado
+[OK]    r1/rtt_af41.json gravado
+[OK]    r1/rtt_be.json gravado
+[OK]    r1/rtt_ef.csv gravado
+[OK]    VNFs com [OK] no baseline.log = 3 (aceite: 3 a 3)
+[OK]    resumo agregado com a comparação com os limites
+
+--- 2) Regra de teste na mangle do R2 -> baseline.sh tem de abortar com código 3 (17:58:16)
+[INFO]  regra adicionada: iptables -t mangle -A FORWARD -j RETURN (no R2-Classifier)
+Baseline sem QoS — sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_vnf
+Repetições: 1 x 5 s, pausa 0 s
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2048ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)...
+   [OK] R1-Firewall: filter FORWARD só com ACCEPT
+   [ATIVA] R2-Classifier: 1 regra(s) na tabela mangle (classificador do passo 12?)
+   [OK] R3-Policer eth1: sem qdisc de QoS (noqueue)
+[ABORTADO] 1 VNF(s) ativa(s): a baseline tem de ser sem QoS. Desativar as VNFs (ou --forcar). Detalhe em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_vnf/vnfs.txt
+[OK]    baseline.sh com código 3 (foi 3)
+[OK]    [ATIVA] R2-Classifier no baseline.log
+[OK]    nenhuma repetição corrida (sem r1/)
+
+--- 3) Mesma regra com --forcar -> corre e regista (17:58:18)
+Baseline sem QoS — sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_forcar
+Repetições: 1 x 5 s, pausa 0 s
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2029ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)...
+   [OK] R1-Firewall: filter FORWARD só com ACCEPT
+   [ATIVA] R2-Classifier: 1 regra(s) na tabela mangle (classificador do passo 12?)
+   [OK] R3-Policer eth1: sem qdisc de QoS (noqueue)
+   [AVISO] 1 VNF(s) ativa(s), a continuar por causa de --forcar (registado no meta.txt).
+4) Servidor: iperf3 e eco das sondas...
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   /home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+
+5) Repetição 1/1 (17:58:22)
+Sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_forcar/r1
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+/home/core/qsi/traffic/servidor.sh: line 91: warning: command substitution: ignored null byte in input
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (12 s; as outras classes começam daqui a 5 s)...
+3) Medição (5 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~7 s)...
+
+===== Resumo (20261202_175822, baseline_r1) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   3.535 ms  perda 0/391 (0.00 %)
+video  UDP    5.000 Mbit/s  jitter   2.458 ms  perda 20/2604 (0.77 %)
+bulk   TCP  enviado    7.88 Mbit/s  recebido    7.43 Mbit/s  retransmissões 42
+sonda ef   5211/udp (PC-VoIP)  RTT p50  99.975 ms  p95 110.348 ms  jitter   1.932 ms  perda 0/100 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  98.548 ms  p95 110.753 ms  jitter   1.945 ms  perda 1/100 (1.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  98.831 ms  p95 110.705 ms  jitter   1.857 ms  perda 0/100 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_forcar/r1
+
+===== Resumo agregado: baseline_forcar (1 repetição(ões): r1) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100]
+VoIP               jitter ms                  3.535 ± 0.000     [3.535]
+VoIP               perda %                     0.00 ± 0.00      [0.00]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000]
+Vídeo              jitter ms                  2.458 ± 0.000     [2.458]
+Vídeo              perda %                     0.77 ± 0.00      [0.77]
+Bulk  (TCP, BE)    débito Mbit/s              7.433 ± 0.000     [7.433]
+Bulk               retransmissões                42 ± 0         [42]
+Sonda EF           RTT p50 ms                99.975 ± 0.000     [99.975]
+Sonda EF           RTT p95 ms               110.348 ± 0.000     [110.348]
+Sonda EF           jitter ms                  1.932 ± 0.000     [1.932]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00]
+Sonda AF41         RTT p50 ms                98.548 ± 0.000     [98.548]
+Sonda AF41         RTT p95 ms               110.753 ± 0.000     [110.753]
+Sonda AF41         jitter ms                  1.945 ± 0.000     [1.945]
+Sonda AF41         perda %                     1.00 ± 0.00      [1.00]
+Sonda BE           RTT p50 ms                98.831 ± 0.000     [98.831]
+Sonda BE           RTT p95 ms               110.705 ± 0.000     [110.705]
+Sonda BE           jitter ms                  1.857 ± 0.000     [1.857]
+Sonda BE           perda %                     0.00 ± 0.00      [0.00]
+tbf R4 eth1        pacotes descartados           63 ± 0         [63]
+* sem VNFs o R2 não marca DSCP: todo o tráfego é BE; as etiquetas indicam a classe que representa
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 3.535 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.000 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)       110.348 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.768 %  (limite 1 %): dentro do limite
+
+Resultados completos em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_forcar
+[OK]    baseline.sh --forcar com código 0 (foi 0)
+[OK]    meta.txt com '--forcar: sim'
+[OK]    meta.txt regista a VNF ativa
+
+--- 4) Limpeza da regra de teste (17:58:37)
+[OK]    mangle do R2 igual ao estado inicial
+
+--- Limpeza
+  while vcmd -c '/tmp/pycore.42195/R2-Classifier' -- iptables -t mangle -D FORWARD -j RETURN; do :; done
+
+RESULTADO T10: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T10.txt

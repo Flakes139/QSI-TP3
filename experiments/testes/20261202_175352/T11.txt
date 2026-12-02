@@ -1,0 +1,128 @@
+===== T11 — Análise do passo 8 sobre resultados reais =====
+Data:        2026-12-02 17:58:40
+Repositório: /home/core/qsi (commit a6d8c31)
+Resultados:  /home/core/qsi/experiments/testes/20261202_175352/T11
+
+--- Ambiente (17:58:40)
+[OK]    matplotlib 3.1.2
+
+--- Fontes (17:58:40)
+[INFO]  fonte baseline: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline
+[INFO]  fonte run: /home/core/qsi/experiments/testes/20261202_175352/T08/run
+
+--- Análise de baseline (17:58:40)
+== baseline: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline (1 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.13 %  jitter   2.367 ms
+   Vídeo débito   5.000 Mbit/s  perda   0.90 %  jitter   2.889 ms
+   Bulk  débito   6.575 Mbit/s  retransmissões 40
+   Sonda EF   RTT p50  100.854 ms  p95  110.435 ms  perda   0.00 %
+   Sonda AF41 RTT p50  100.683 ms  p95  110.558 ms  perda   0.00 %
+   Sonda BE   RTT p50  100.519 ms  p95  110.699 ms  perda   0.00 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+Saída: /home/core/qsi/experiments/testes/20261202_175352/T11/analise_baseline
+   resumo_classes.csv   3 linha(s) de dados
+   resumo_sondas.csv    3 linha(s) de dados
+   series_iperf.csv     37 linha(s) de dados
+   rtt_pacotes.csv      600 linha(s) de dados
+   tbf.csv              1 linha(s) de dados
+   agregado.csv         34 linha(s) de dados
+   debito_tempo.png
+   rtt_tempo.png
+   rtt_cdf.png
+   perda_jitter.png
+[OK]    analisar.py com código 0 (foi 0)
+[OK]    baseline: resumo_classes.csv, linhas de dados = 3 (aceite: >= 1)
+[OK]    baseline: resumo_sondas.csv, linhas de dados = 3 (aceite: >= 1)
+[OK]    baseline: series_iperf.csv, linhas de dados = 37 (aceite: >= 1)
+[OK]    baseline: rtt_pacotes.csv, linhas de dados = 600 (aceite: >= 1)
+[OK]    baseline: agregado.csv, linhas de dados = 34 (aceite: >= 1)
+[OK]    baseline: debito_tempo.png, bytes = 53994 (aceite: >= 10000)
+[OK]    baseline: rtt_tempo.png, bytes = 57888 (aceite: >= 10000)
+[OK]    baseline: rtt_cdf.png, bytes = 47641 (aceite: >= 10000)
+[OK]    baseline: perda_jitter.png, bytes = 52877 (aceite: >= 10000)
+[OK]    baseline: série do VoIP (linhas na 1.ª repetição) = 10 (aceite: >= 8)
+[OK]    baseline: RTT por pacote da sonda EF (linhas na 1.ª repetição) = 200 (aceite: >= 150)
+
+--- Análise de run (17:58:43)
+== run: /home/core/qsi/experiments/testes/20261202_175352/T08/run (1 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.09 %  jitter   3.228 ms
+   Vídeo débito   4.998 Mbit/s  perda   0.47 %  jitter   2.638 ms
+   Bulk  débito   5.431 Mbit/s  retransmissões 46
+   Sonda EF   RTT p50   99.691 ms  p95  110.672 ms  perda   0.00 %
+   Sonda AF41 RTT p50   99.614 ms  p95  110.693 ms  perda   0.17 %
+   Sonda BE   RTT p50   99.406 ms  p95  110.657 ms  perda   0.17 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+Saída: /home/core/qsi/experiments/testes/20261202_175352/T11/analise_run
+   resumo_classes.csv   3 linha(s) de dados
+   resumo_sondas.csv    3 linha(s) de dados
+   series_iperf.csv     97 linha(s) de dados
+   rtt_pacotes.csv      1800 linha(s) de dados
+   agregado.csv         33 linha(s) de dados
+   debito_tempo.png
+   rtt_tempo.png
+   rtt_cdf.png
+   perda_jitter.png
+[OK]    analisar.py com código 0 (foi 0)
+[OK]    run: resumo_classes.csv, linhas de dados = 3 (aceite: >= 1)
+[OK]    run: resumo_sondas.csv, linhas de dados = 3 (aceite: >= 1)
+[OK]    run: series_iperf.csv, linhas de dados = 97 (aceite: >= 1)
+[OK]    run: rtt_pacotes.csv, linhas de dados = 1800 (aceite: >= 1)
+[OK]    run: agregado.csv, linhas de dados = 33 (aceite: >= 1)
+[OK]    run: debito_tempo.png, bytes = 58849 (aceite: >= 10000)
+[OK]    run: rtt_tempo.png, bytes = 73139 (aceite: >= 10000)
+[OK]    run: rtt_cdf.png, bytes = 44570 (aceite: >= 10000)
+[OK]    run: perda_jitter.png, bytes = 51859 (aceite: >= 10000)
+[OK]    run: série do VoIP (linhas na 1.ª repetição) = 30 (aceite: >= 24)
+[OK]    run: RTT por pacote da sonda EF (linhas na 1.ª repetição) = 600 (aceite: >= 450)
+
+--- Comparação baseline vs run (17:58:44)
+== baseline: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline (1 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.13 %  jitter   2.367 ms
+   Vídeo débito   5.000 Mbit/s  perda   0.90 %  jitter   2.889 ms
+   Bulk  débito   6.575 Mbit/s  retransmissões 40
+   Sonda EF   RTT p50  100.854 ms  p95  110.435 ms  perda   0.00 %
+   Sonda AF41 RTT p50  100.683 ms  p95  110.558 ms  perda   0.00 %
+   Sonda BE   RTT p50  100.519 ms  p95  110.699 ms  perda   0.00 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+== run: /home/core/qsi/experiments/testes/20261202_175352/T08/run (1 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.09 %  jitter   3.228 ms
+   Vídeo débito   4.998 Mbit/s  perda   0.47 %  jitter   2.638 ms
+   Bulk  débito   5.431 Mbit/s  retransmissões 46
+   Sonda EF   RTT p50   99.691 ms  p95  110.672 ms  perda   0.00 %
+   Sonda AF41 RTT p50   99.614 ms  p95  110.693 ms  perda   0.17 %
+   Sonda BE   RTT p50   99.406 ms  p95  110.657 ms  perda   0.17 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+Saída: /home/core/qsi/experiments/testes/20261202_175352/T11/analise_comparacao
+   resumo_classes.csv   6 linha(s) de dados
+   resumo_sondas.csv    6 linha(s) de dados
+   series_iperf.csv     134 linha(s) de dados
+   rtt_pacotes.csv      2400 linha(s) de dados
+   tbf.csv              1 linha(s) de dados
+   agregado.csv         67 linha(s) de dados
+   debito_tempo.png
+   rtt_tempo.png
+   rtt_cdf.png
+   perda_jitter.png
+[OK]    analisar.py --comparar com código 0 (foi 0)
+[OK]    comparação: resumo_classes.csv, linhas de dados = 6 (aceite: >= 1)
+[OK]    comparação: resumo_sondas.csv, linhas de dados = 6 (aceite: >= 1)
+[OK]    comparação: series_iperf.csv, linhas de dados = 134 (aceite: >= 1)
+[OK]    comparação: rtt_pacotes.csv, linhas de dados = 2400 (aceite: >= 1)
+[OK]    comparação: agregado.csv, linhas de dados = 67 (aceite: >= 1)
+[OK]    comparação: debito_tempo.png, bytes = 80054 (aceite: >= 10000)
+[OK]    comparação: rtt_tempo.png, bytes = 100886 (aceite: >= 10000)
+[OK]    comparação: rtt_cdf.png, bytes = 73188 (aceite: >= 10000)
+[OK]    comparação: perda_jitter.png, bytes = 57510 (aceite: >= 10000)
+[OK]    comparação: etiqueta 'baseline' no resumo_classes.csv
+[OK]    comparação: etiqueta 'run' no resumo_classes.csv
+
+RESULTADO T11: PASSOU
+Output: /home/core/qsi/experiments/testes/20261202_175352/T11.txt

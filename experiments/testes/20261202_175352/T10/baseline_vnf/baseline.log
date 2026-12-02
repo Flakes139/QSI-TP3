@@ -1,0 +1,13 @@
+Baseline sem QoS — sessão: /tmp/pycore.42195
+Resultados: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_vnf
+Repetições: 1 x 5 s, pausa 0 s
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2048ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8002: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)...
+   [OK] R1-Firewall: filter FORWARD só com ACCEPT
+   [ATIVA] R2-Classifier: 1 regra(s) na tabela mangle (classificador do passo 12?)
+   [OK] R3-Policer eth1: sem qdisc de QoS (noqueue)
+[ABORTADO] 1 VNF(s) ativa(s): a baseline tem de ser sem QoS. Desativar as VNFs (ou --forcar). Detalhe em /home/core/qsi/experiments/testes/20261202_175352/T10/baseline_vnf/vnfs.txt

@@ -1,0 +1,10 @@
+== baseline: /home/core/qsi/experiments/testes/20261202_175352/T10/baseline (1 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.13 %  jitter   2.367 ms
+   Vídeo débito   5.000 Mbit/s  perda   0.90 %  jitter   2.889 ms
+   Bulk  débito   6.575 Mbit/s  retransmissões 40
+   Sonda EF   RTT p50  100.854 ms  p95  110.435 ms  perda   0.00 %
+   Sonda AF41 RTT p50  100.683 ms  p95  110.558 ms  perda   0.00 %
+   Sonda BE   RTT p50  100.519 ms  p95  110.699 ms  perda   0.00 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre

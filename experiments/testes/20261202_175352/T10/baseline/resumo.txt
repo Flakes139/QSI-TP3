@@ -1,0 +1,30 @@
+===== Resumo agregado: baseline (1 repetição(ões): r1) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100]
+VoIP               jitter ms                  2.367 ± 0.000     [2.367]
+VoIP               perda %                     0.13 ± 0.00      [0.13]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000]
+Vídeo              jitter ms                  2.889 ± 0.000     [2.889]
+Vídeo              perda %                     0.90 ± 0.00      [0.90]
+Bulk  (TCP, BE)    débito Mbit/s              6.575 ± 0.000     [6.575]
+Bulk               retransmissões                40 ± 0         [40]
+Sonda EF           RTT p50 ms               100.854 ± 0.000     [100.854]
+Sonda EF           RTT p95 ms               110.435 ± 0.000     [110.435]
+Sonda EF           jitter ms                  1.872 ± 0.000     [1.872]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00]
+Sonda AF41         RTT p50 ms               100.683 ± 0.000     [100.683]
+Sonda AF41         RTT p95 ms               110.558 ± 0.000     [110.558]
+Sonda AF41         jitter ms                  1.874 ± 0.000     [1.874]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00]
+Sonda BE           RTT p50 ms               100.519 ± 0.000     [100.519]
+Sonda BE           RTT p95 ms               110.699 ± 0.000     [110.699]
+Sonda BE           jitter ms                  2.103 ± 0.000     [2.103]
+Sonda BE           perda %                     0.00 ± 0.00      [0.00]
+tbf R4 eth1        pacotes descartados           88 ± 0         [88]
+* sem VNFs o R2 não marca DSCP: todo o tráfego é BE; as etiquetas indicam a classe que representa
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 2.367 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.128 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)       110.435 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.902 %  (limite 1 %): dentro do limite
