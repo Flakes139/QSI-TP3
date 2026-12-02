@@ -5,7 +5,8 @@ Scripts para correr **na VM**, num terminal normal (fora dos nós), com a sessã
 ## Como correr
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # todos, por ordem (~7 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # todos, por ordem (~8 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 sudo bash /home/core/qsi/testes/correr_todos.sh --listar   # lista
 sudo bash /home/core/qsi/testes/T03_servidor.sh            # um teste sozinho
@@ -29,11 +30,12 @@ O T11 precisa do matplotlib no python3 da VM: `sudo apt install python3-matplotl
 | T06 | `run.sh --so bulk -t 10`. Esperado: 8,5–10,3 Mbit/s recebidos | 5 | ~30 s |
 | T07 | As 3 sondas ao mesmo tempo, sem carga (`rtt_probe.py` direto). Esperado: perda ≤ 1 %, p50 ≤ 2 ms, p95 ≤ 5 ms, jitter ≤ 1 ms e uma linha de CSV por pacote (±5 %) | 5a | ~25 s |
 | T08 | `run.sh -t 30` com as 3 classes, sem QoS. Esperado: sondas com p50 ≥ 10 ms e p95 ≤ 150 ms (fila do tbf cheia), p50 parecidos entre si (máx/mín ≤ 3), bulk entre 2 e 7 Mbit/s, ~600 linhas por CSV. Mostra também os descartes do tbf | 5, 5a | ~50 s |
-| T09 | `run.sh --intruso -t 20` e logo a seguir `run.sh -t 10`. Esperado: os dois com código 0 e todos os ficheiros gravados, nenhum `server is busy`, e o intruso com tentativas que passaram (ainda não há firewall) | 5 | ~60 s |
+| T09 | `run.sh --intruso -t 20` e logo a seguir `run.sh -t 10`. Esperado: os dois com código 0 e todos os ficheiros gravados, nenhum `server is busy`. Intruso: o teste vê se a firewall do R1 está ativa (`INTRUSO_ESPERADO=auto`); inativa, que é o normal na bateria, tem de haver tentativas que passaram; ativa, nenhuma | 5 | ~60 s |
 | T10 | `baseline.sh -n 1 -t 10 -p 0`. Esperado: código 0 e todos os ficheiros gravados. Com uma regra de teste na mangle do R2, aborta com código 3 e `[ATIVA] R2-Classifier`; com `--forcar` corre e regista no `meta.txt`. A regra é sempre removida no fim | 6 | ~75 s |
 | T11 | `analysis/analisar.py` sobre o T10/baseline e o T08/run desta bateria (ou sobre as pastas mais recentes de `experiments/`), mais o modo `--comparar`. Esperado: CSV com dados, séries com o tamanho esperado e 4 PNG | 8 | ~10 s |
+| T12 | VNF firewall do R1 (`vnfs/firewall/`). Esperado: `ativar` duas vezes com as mesmas regras (8 + 8 + 9 nas cadeias `QOS_FW`, `QOS_FW_INTRUSO` e `QOS_FW_SERV`, 1 salto na FORWARD, sem duplicados, política ACCEPT). Os PCs legítimos têm ping sem perda, VoIP 0,09–0,11, vídeo 4,6–5,2 e bulk ≥ 5 Mbit/s (5 s cada), bulk `-R` ≥ 5 Mbit/s e as 3 sondas com perda ≤ 1 %, mas ficam bloqueados em 22/80 tcp (regra `fw-drop` a subir); com 100 pings a 100/s, perda ≥ 30 % (limite de 10/s). O PC-Intruso fica bloqueado em tudo (`intruso.sh --firewall`), com os contadores `fwi-*` a subir e nenhum `fws-*`. `check_connectivity.sh --firewall` sem FALHA. `--anti-spoofing` põe o rp_filter a 1 e o rp_filter é reposto depois. `desativar` duas vezes repõe a tabela filter inicial (`estado` com código 3) e o intruso volta a passar. A firewall é sempre desativada no fim | 11 | ~2,5 min |
 
-Os testes das VNFs (firewall, classificador, policer, monitor e orquestração, passos 11–15) ainda não existem. Vão ser acrescentados quando as VNFs forem implementadas. Quando houver firewall, o critério `INTRUSO_ESPERADO` do T09 passa a `bloqueado`. O T10 assume que nenhuma VNF está ativa.
+Os testes das outras VNFs (classificador, policer, monitor e orquestração, passos 12–15) vão ser acrescentados quando as VNFs forem implementadas. O T12 corre depois dos T01–T11 e desativa a firewall no fim, por isso a bateria completa corre sempre sem VNFs. O T10 assume que nenhuma VNF está ativa e o T09 adapta o critério do intruso ao estado da firewall.
 
 ## Como reportar
 

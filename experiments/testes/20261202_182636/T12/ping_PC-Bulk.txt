@@ -1,0 +1,1 @@
+ping: bad timing interval: 0.2

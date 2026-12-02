@@ -1,0 +1,9 @@
+Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: ativar
+[OK] rp_filter reposto (all=0 default=0 eth0=0 eth1=0)
+LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+[OK] FORWARD com 1 salto para QOS_FW
+[OK] o salto para QOS_FW é a 1.ª regra da FORWARD
+[OK] cadeia QOS_FW com 8 regras
+[OK] cadeia QOS_FW_INTRUSO com 8 regras
+[OK] cadeia QOS_FW_SERV com 9 regras
+[OK] firewall ativa em R1-Firewall: PCs legítimos só para 10.0.2.10 (5201-5203, sondas 5211-5213/udp, ping 10/s); intruso 10.0.1.13 bloqueado

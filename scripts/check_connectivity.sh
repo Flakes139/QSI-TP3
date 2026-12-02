@@ -10,6 +10,10 @@
 #      R1 -> R2 -> R3 -> R4 nos dois sentidos;
 #   4. vizinhos OSPF em estado Full (via vtysh, se existir);
 #   5. ping de todos os PCs ao Servidor (e do Servidor ao PC-VoIP);
+#      com --firewall (VNF do passo 11 ativa, vnfs/firewall/): o PC-Intruso e
+#      o ping Servidor -> PC-VoIP (ligação iniciada do lado do Servidor) têm de
+#      ficar bloqueados, os PCs legítimos continuam a chegar ao Servidor, e o
+#      R1 tem de ter a cadeia QOS_FW ligada à FORWARD;
 #   6. qdiscs do gargalo de 10 Mbit/s no link l9 (R4-Monitor eth1 <-> SW2)
 #      nos dois sentidos: tbf na saída da eth1 do R4 (clientes -> Servidor,
 #      aplicado por scripts/bottleneck.sh; AVISO se faltar) e limite do CORE
@@ -34,7 +38,10 @@
 #   --local           modo nó (só o nó atual)
 #   --no NOME         em modo nó, força o nome do nó (em vez de `hostname`)
 #   --sessao DIR      diretório da sessão CORE (por omissão: o /tmp/pycore.* mais recente)
-#   --firewall        espera que o PC-Intruso NÃO chegue ao Servidor (VNF R1 ativa)
+#   --firewall        VNF firewall do R1 ativa (passo 11): espera o PC-Intruso
+#                     bloqueado, o ping Servidor -> PC-VoIP bloqueado (a firewall
+#                     só deixa passar ligações iniciadas pelos PCs) e a cadeia
+#                     QOS_FW ligada à FORWARD do R1
 #   --no-save         não grava o output em ficheiro (só no ecrã)
 #   -h | --help       esta ajuda
 #
@@ -67,6 +74,8 @@ BOTTLENECK_RATE_RE='rate (10Mbit|10000Kbit|10000000bit)([^0-9]|$)'
 BOTTLENECK_TBF_RE='^qdisc tbf [0-9a-f]*: root'   # tbf de scripts/bottleneck.sh
 POLICER_NODE="R3-Policer"
 POLICER_IFACE="eth1"
+FW_NODE="R1-Firewall"
+FW_CADEIA="QOS_FW"           # cadeia de vnfs/firewall/firewall.sh (passo 11)
 
 # Ordem dos nós a verificar
 NODES=(PC-VoIP PC-Video PC-Bulk PC-Intruso R1-Firewall R2-Classifier R3-Policer R4-Monitor Servidor)
@@ -188,7 +197,7 @@ in_list() { local x="$1"; shift; local e; for e in "$@"; do [ "$e" = "$x" ] && r
 run_on() {
   local node="$1"; shift
   if [ "$MODE" = "vm" ]; then
-    vcmd -c "$SESS/$node" -- "$@"
+    vcmd -c "$SESS/$node" -- env LC_ALL=C "$@"   # locale C: output do ping/tc estável
   else
     "$@"
   fi
@@ -329,8 +338,30 @@ check_ping_pc() {
 }
 
 check_ping_servidor() {
-  if do_ping Servidor "$VOIP_IP"; then ok "ping $VOIP_IP ($PING_SUMMARY)"
-  else fail "ping $VOIP_IP sem resposta ($PING_SUMMARY)"; fi
+  if [ "$INTRUSO_ESPERADO" = "bloqueado" ]; then
+    # Com a firewall só passam ligações iniciadas pelos PCs: o echo-request do
+    # Servidor para o PC-VoIP é tráfego novo do lado do Servidor e é descartado.
+    if do_ping Servidor "$VOIP_IP"; then
+      fail "ping $VOIP_IP devia estar bloqueado pela firewall (ligação iniciada pelo Servidor; $PING_SUMMARY)"
+    else
+      ok "ping $VOIP_IP bloqueado pela firewall, como esperado (ligação iniciada pelo Servidor; $PING_SUMMARY)"
+    fi
+  else
+    if do_ping Servidor "$VOIP_IP"; then ok "ping $VOIP_IP ($PING_SUMMARY)"
+    else fail "ping $VOIP_IP sem resposta ($PING_SUMMARY)"; fi
+  fi
+}
+
+# Firewall do R1 (passo 11): só com --firewall
+check_firewall() {
+  local out n
+  out=$(run_on "$FW_NODE" iptables -w -S FORWARD 2>/dev/null || true)
+  n=$(grep -Ec -- "^-A FORWARD -j $FW_CADEIA\$" <<<"$out" || true)
+  if [ "$n" = "1" ]; then
+    ok "firewall ativa: cadeia $FW_CADEIA ligada à FORWARD"
+  else
+    fail "firewall: $n salto(s) para $FW_CADEIA na FORWARD (esperado 1; ativar com vnfs/firewall/ativar.sh)"
+  fi
 }
 
 # Gargalo nos dois sentidos (passo 4a):
@@ -382,6 +413,7 @@ for node in "${TARGETS[@]}"; do
     check_next_hop "$node" "$SERVIDOR_IP" "${NH_TO_SERVIDOR[$node]}" "próximo salto para $SERVIDOR_IP"
     check_next_hop "$node" "$VOIP_IP"     "${NH_TO_PCS[$node]}"      "próximo salto para $VOIP_IP"
     check_ospf "$node"
+    if [ "$node" = "$FW_NODE" ] && [ "$INTRUSO_ESPERADO" = "bloqueado" ]; then check_firewall; fi
     if [ "$node" = "$BOTTLENECK_NODE" ]; then check_bottleneck; fi
     if [ "$node" = "$POLICER_NODE" ]; then check_policer_qdisc; fi
   else

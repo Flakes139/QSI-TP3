@@ -74,7 +74,8 @@ verificar_num() {
 }
 
 # Executa um comando num nó do CORE
-no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- "$@"; }
+# LC_ALL=C: no locale pt_PT o ping rejeita "-i 0.2" (espera vírgula) e traduz o output
+no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- env LC_ALL=C "$@"; }
 
 ao_sair() { LIMPEZA+=("$1"); }
 _limpar() {

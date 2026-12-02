@@ -12,7 +12,7 @@
 #       recusada    -> RST do Servidor (a rede deixou passar, mas não há serviço)
 #       sem resposta-> timeout: o pacote foi descartado pelo caminho (firewall)
 #   UDP 5201/udp, 5202/udp: rajada curta de datagramas (UDP não tem resposta;
-#       a prova de bloqueio está nos contadores/LOG do R1: `iptables -vnL FORWARD`)
+#       a prova de bloqueio está nos contadores/LOG do R1: vnfs/firewall/estado.sh)
 #   ICMP: ping ao Servidor
 #
 # Por omissão as tentativas TCP às portas do iperf3 só abrem e fecham a
@@ -22,8 +22,10 @@
 #
 # Sem firewall (antes do passo 11) o esperado é tudo passar (portas sem
 # serviço dão "recusada"). Com a firewall, tudo bloqueado ("sem resposta").
-# Correr também num PC legítimo com `--portas 22,80` mostra que só os 3
-# serviços estão abertos para eles.
+# Correr também num PC legítimo com `--portas 22,80 --sem-udp --sem-ping
+# --firewall` mostra que os serviços não autorizados estão fechados para eles
+# (o ping e as portas 5201-5203 são autorizados para os PCs legítimos, por
+# isso ficam de fora nesse caso).
 #
 # Como se executa:
 #   a) Pelo lançador: `sudo bash /home/core/qsi/traffic/run.sh --intruso`.
@@ -31,6 +33,7 @@
 #          bash /home/core/qsi/traffic/intruso.sh
 #          bash /home/core/qsi/traffic/intruso.sh --firewall      # espera tudo bloqueado
 #          bash /home/core/qsi/traffic/intruso.sh --iperf
+#          bash /home/core/qsi/traffic/intruso.sh --portas 22,80 --sem-udp --sem-ping --firewall   # PC legítimo
 #   c) Num terminal da VM fora dos nós:
 #          sudo vcmd -c /tmp/pycore.<N>/PC-Intruso -- bash /home/core/qsi/traffic/intruso.sh
 #   (Na VM o repositório também está em /media/sf_QSI-TP3; qualquer dos dois.)
@@ -40,6 +43,9 @@
 #                     FALHA e o script sai com código 1
 #   --iperf           acrescenta testes iperf3 curtos a 5201/udp, 5202/udp e 5203/tcp
 #   --portas LISTA    portas TCP a tentar (por omissão: 22,80,5201,5202,5203)
+#   --udp LISTA       portas UDP da rajada (por omissão: 5201,5202; '' = nenhuma)
+#   --sem-udp         sem rajadas UDP (o mesmo que --udp '')
+#   --sem-ping        não faz o ping ao Servidor
 #   -s IP             IP do Servidor
 #   -h | --help       esta ajuda
 #
@@ -60,6 +66,7 @@ IPERF_T=3                         # duração de cada teste com --iperf (s)
 
 MODE_FW=0
 DO_IPERF=0
+DO_PING=1
 usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
 while [ $# -gt 0 ]; do
@@ -67,6 +74,10 @@ while [ $# -gt 0 ]; do
     --firewall) MODE_FW=1; shift ;;
     --iperf)    DO_IPERF=1; shift ;;
     --portas)   TCP_PORTS="${2:?falta a lista de portas}"; shift 2 ;;
+    --udp)      [ $# -ge 2 ] || { echo "falta a lista de portas UDP" >&2; exit 2; }
+                UDP_PORTS="$2"; shift 2 ;;
+    --sem-udp)  UDP_PORTS=""; shift ;;
+    --sem-ping) DO_PING=0; shift ;;
     -s)         SERVER_IP="${2:?falta o IP}"; shift 2 ;;
     -h|--help)  usage; exit 0 ;;
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
@@ -106,17 +117,21 @@ for p in "${tports[@]}"; do
 done
 
 echo "--- UDP ---"
-IFS=',' read -r -a uports <<<"$UDP_PORTS"
-for p in "${uports[@]}"; do
+uports=()
+[ -n "$UDP_PORTS" ] && IFS=',' read -r -a uports <<<"$UDP_PORTS"
+[ "${#uports[@]}" -gt 0 ] || info "sem rajadas UDP (--sem-udp)"
+for p in "${uports[@]+"${uports[@]}"}"; do
   sent=0
   for _ in $(seq "$UDP_PACOTES"); do
     if (echo "intruso $(date +%s.%N)" >"/dev/udp/$SERVER_IP/$p") 2>/dev/null; then sent=$((sent + 1)); fi
   done
-  info "$p/udp: $sent datagramas enviados (UDP sem resposta; confirmar no R1 com iptables -vnL FORWARD)"
+  info "$p/udp: $sent datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)"
 done
 
 echo "--- ICMP ---"
-if out=$(ping -c "$PING_N" -W 1 "$SERVER_IP" 2>&1); then
+if [ "$DO_PING" -eq 0 ]; then
+  info "ping ignorado (--sem-ping)"
+elif out=$(ping -c "$PING_N" -W 1 "$SERVER_IP" 2>&1); then
   passou "ping $SERVER_IP: $(grep -Eo '[0-9]+% packet loss' <<<"$out" || echo 'com resposta')"
 else
   bloqueado "ping $SERVER_IP: sem resposta ($(grep -Eo '[0-9]+% packet loss' <<<"$out" || echo 'falhou'))"

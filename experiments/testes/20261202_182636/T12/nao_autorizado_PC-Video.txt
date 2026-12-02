@@ -1,0 +1,11 @@
+[AVISO] este nó (PC-Video) não tem o IP 10.0.1.13 (esperado no PC-Intruso); a correr na mesma.
+Intruso: PC-Video -> 10.0.2.10  (2026-12-02 18:27:09)
+Modo --firewall: espera-se tudo bloqueado
+--- TCP ---
+  [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+  [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+--- UDP ---
+  [INFO]  sem rajadas UDP (--sem-udp)
+--- ICMP ---
+  [INFO]  ping ignorado (--sem-ping)
+=== Resumo: 0 tentativa(s) passaram, 2 bloqueada(s) ===

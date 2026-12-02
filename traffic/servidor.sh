@@ -88,7 +88,9 @@ stop_eco() {
 stop_port() {
   local p="$1" pidf="$LOG_DIR/iperf3-$1.pid"
   if [ -f "$pidf" ]; then
-    kill "$(cat "$pidf")" 2>/dev/null || true
+    # o iperf3 -D escreve o PID seguido de um byte nulo: tirá-lo evita o aviso
+    # "command substitution: ignored null byte in input" do bash
+    kill "$(tr -d '\0' <"$pidf")" 2>/dev/null || true
     rm -f "$pidf"
   fi
   # instâncias lançadas à mão (sem ficheiro de PID)

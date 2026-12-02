@@ -9,8 +9,12 @@
 #      intruso passam (N passaram > 0); o tráfego legítimo não é afetado.
 #   2) logo a seguir, sem pausa, `traffic/run.sh -t DUR2` outra vez: código 0 e
 #      nenhum "server is busy" (servidor.sh idempotente, iperf3 livres).
-#   ATENÇÃO: depois da firewall (passo 11) o esperado do intruso passa a ser
-#   0 tentativas passadas; o critério INTRUSO_ESPERADO no topo muda então.
+#   Critério do intruso (INTRUSO_ESPERADO=auto, por omissão): o teste vê se a
+#   firewall do passo 11 está ativa no R1 (cadeia QOS_FW ligada à FORWARD).
+#   Inativa (caso normal da bateria, que corre sem VNFs): as tentativas do
+#   intruso passam (>= 1). Ativa: 0 tentativas passadas. Pode fixar-se
+#   "passa" ou "bloqueado" no topo. O efeito da firewall é testado no T12,
+#   que a desativa no fim.
 # Pré-condições: sessão CORE em Start (~40 s, OSPF), sem VNFs ativas.
 # Duração: ~60 s.
 # Como se executa (VM, fora dos nós):
@@ -24,15 +28,26 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 # ------------------------- Critérios de aceitação ---------------------------
 DUR1=20                      # s da 1.ª execução (com intruso)
 DUR2=10                      # s da 2.ª execução (seguida)
-INTRUSO_ESPERADO="passa"     # "passa" sem firewall; "bloqueado" depois do passo 11
+INTRUSO_ESPERADO="auto"      # "auto" (pela firewall do R1), "passa" ou "bloqueado"
+FW_CADEIA="QOS_FW"           # cadeia da firewall do passo 11 (vnfs/firewall/)
 FICHEIROS=(meta.txt resumo.txt servidor.txt voip.json video.json bulk.json
            rtt_ef.json rtt_af41.json rtt_be.json rtt_ef.csv rtt_af41.csv rtt_be.csv)
 # ----------------------------------------------------------------------------
 
 iniciar_teste T09 "run.sh completo com intruso e 2 execuções seguidas" \
-  "$NO_SERVIDOR" "$NO_VOIP" "$NO_VIDEO" "$NO_BULK" "$NO_INTRUSO" "$NO_GARGALO"
+  "$NO_SERVIDOR" "$NO_VOIP" "$NO_VIDEO" "$NO_BULK" "$NO_INTRUSO" "$NO_GARGALO" "$NO_FW"
 garantir_conectividade
 garantir_tbf
+
+if [ "$INTRUSO_ESPERADO" = "auto" ]; then
+  FW_OUT="$(no "$NO_FW" iptables -w -S FORWARD </dev/null 2>/dev/null || true)"
+  if grep -Eq -- "^-A FORWARD -j $FW_CADEIA\$" <<<"$FW_OUT"; then
+    INTRUSO_ESPERADO="bloqueado"
+  else
+    INTRUSO_ESPERADO="passa"
+  fi
+  info "firewall do R1 $([ "$INTRUSO_ESPERADO" = bloqueado ] && echo ativa || echo inativa): intruso esperado = $INTRUSO_ESPERADO"
+fi
 
 verificar_execucao() {   # $1 = pasta, $2 = código do run.sh, $3 = nome
   local out="$1" rc="$2" nome="$3" f c

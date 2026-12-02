@@ -1,0 +1,16 @@
+Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: estado
+Data: 2026-12-02 18:27:58
+
+iptables -S FORWARD (R1-Firewall):
+  -P FORWARD ACCEPT
+
+cadeia QOS_FW: não existe
+
+cadeia QOS_FW_INTRUSO: não existe
+
+cadeia QOS_FW_SERV: não existe
+
+rp_filter: all=0 default=0 eth0=0 eth1=0
+LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+
+ESTADO: inativa (sem cadeias QOS_FW QOS_FW_INTRUSO QOS_FW_SERV)

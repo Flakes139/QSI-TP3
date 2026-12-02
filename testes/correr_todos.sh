@@ -7,11 +7,14 @@
 # mesmo que um falhe, e no fim mostra e grava uma tabela PASSOU / FALHOU /
 # ERRO DE AMBIENTE por teste em experiments/testes/<AAAAMMDD_HHMMSS>/RESUMO.txt.
 # O output de cada teste fica em experiments/testes/<data>/TXX.txt e os dados
-# em experiments/testes/<data>/TXX/.
+# em experiments/testes/<data>/TXX/. Os testes das VNFs (T12: firewall do R1,
+# passo 11) ativam a VNF e desativam-na no fim (trap); como correm depois dos
+# T01-T11, esses correm sempre sem VNFs.
 #
 # Como se executa (o repositório pode estar em /home/core/qsi ou em
 # /media/sf_QSI-TP3; os caminhos são resolvidos pela localização do script):
-#   sudo bash /home/core/qsi/testes/correr_todos.sh             # todos (~7 min)
+#   sudo bash /home/core/qsi/testes/correr_todos.sh             # todos, T01-T12 (~8 min)
+#   sudo bash /home/core/qsi/testes/correr_todos.sh T12         # só a firewall (passo 11)
 #   sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05     # só alguns
 #   sudo bash /home/core/qsi/testes/correr_todos.sh --listar    # lista os testes
 #   sudo QSI_SESSAO=/tmp/pycore.1 bash /home/core/qsi/testes/correr_todos.sh

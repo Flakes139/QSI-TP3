@@ -1,0 +1,4 @@
+Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: desativar
+[OK] firewall desativada em R1-Firewall (0 salto(s) removido(s) da FORWARD, cadeias QOS_FW QOS_FW_INTRUSO QOS_FW_SERV apagadas)
+iptables -S FORWARD (R1-Firewall):
+  -P FORWARD ACCEPT

@@ -1,0 +1,8 @@
+Intruso: PC-Intruso -> 10.0.2.10  (2026-12-02 18:35:44)
+--- TCP ---
+  [PASSA] 80/tcp: recusada pelo Servidor (RST: chegou lá, mas não há serviço)
+--- UDP ---
+  [INFO]  sem rajadas UDP (--sem-udp)
+--- ICMP ---
+  [INFO]  ping ignorado (--sem-ping)
+=== Resumo: 1 tentativa(s) passaram, 0 bloqueada(s) ===

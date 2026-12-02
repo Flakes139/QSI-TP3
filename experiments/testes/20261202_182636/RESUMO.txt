@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261202_182636) =====
+Repositório: /home/core/qsi (commit defae2e)
+Sessão:      /tmp/pycore.42195
+Duração:     82 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T12_firewall             FALHOU                82s
+
+RESULTADO T12: FALHOU (8 verificação(ões); 1.ª: PC-VoIP: perda do ping a 10.0.2.10 (%) = ? (aceite: <= 0))
+Total: 0 passaram, 1 falharam, 0 com erro de ambiente

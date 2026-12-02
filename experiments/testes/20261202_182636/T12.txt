@@ -1,0 +1,202 @@
+===== T12 — VNF Controlo de Acesso no R1-Firewall =====
+Data:        2026-12-02 18:26:36
+Repositório: /home/core/qsi (commit defae2e)
+Resultados:  /home/core/qsi/experiments/testes/20261202_182636/T12
+Sessão:      /tmp/pycore.42195
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 0) Estado inicial (sem firewall) (18:26:38)
+[INFO]  tabela filter do R1 sem a firewall gravada em iptables_antes.txt; rp_filter (all) = 0
+
+--- 1) ativar 2 vezes (idempotente) (18:26:38)
+  Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: ativar
+  LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+  [OK] FORWARD com 1 salto para QOS_FW
+  [OK] o salto para QOS_FW é a 1.ª regra da FORWARD
+  [OK] cadeia QOS_FW com 8 regras
+  [OK] cadeia QOS_FW_INTRUSO com 8 regras
+  [OK] cadeia QOS_FW_SERV com 9 regras
+  [OK] firewall ativa em R1-Firewall: PCs legítimos só para 10.0.2.10 (5201-5203, sondas 5211-5213/udp, ping 10/s); intruso 10.0.1.13 bloqueado
+[OK]    1.º ativar com código 0 (foi 0)
+[OK]    2.º ativar com código 0 (foi 0)
+[OK]    iptables -S igual depois do 1.º e do 2.º ativar
+[OK]    sem linhas duplicadas no iptables -S
+[OK]    saltos FORWARD -> QOS_FW = 1 (aceite: 1 a 1)
+[OK]    regras na cadeia QOS_FW = 8 (aceite: 8 a 8)
+[OK]    regras na cadeia QOS_FW_INTRUSO = 8 (aceite: 8 a 8)
+[OK]    regras na cadeia QOS_FW_SERV = 9 (aceite: 9 a 9)
+[OK]    política FORWARD continua ACCEPT
+[OK]    estado com código 0 (firewall ativa) (foi 0)
+
+--- 2) PCs legítimos: ping, iperf3, bulk -R e sondas (18:26:39)
+[FALHA] PC-VoIP: perda do ping a 10.0.2.10 (%) = ? (aceite: <= 0)
+[FALHA] PC-Video: perda do ping a 10.0.2.10 (%) = ? (aceite: <= 0)
+[FALHA] PC-Bulk: perda do ping a 10.0.2.10 (%) = ? (aceite: <= 0)
+[OK]    voip: iperf3 com código 0 (foi 0)
+[OK]    voip: JSON sem erro
+[OK]    voip: débito (Mbit/s) = 0.1001 (aceite: 0.09 a 0.11)
+[OK]    voip: perda (%) = 0 (aceite: <= 1.0)
+[OK]    video: iperf3 com código 0 (foi 0)
+[OK]    video: JSON sem erro
+[OK]    video: débito (Mbit/s) = 4.9996 (aceite: 4.6 a 5.2)
+[OK]    video: perda (%) = 0 (aceite: <= 1.0)
+[OK]    bulk: iperf3 com código 0 (foi 0)
+[OK]    bulk: JSON sem erro
+[OK]    bulk: débito recebido (Mbit/s) = 9.4896 (aceite: >= 5)
+[OK]    bulk -R (Servidor -> PC-Bulk): iperf3 com código 0 (foi 0)
+[OK]    bulk -R: débito recebido no PC (Mbit/s) = 9.7148 (aceite: >= 5)
+[OK]    sonda ef: código 0 (foi 0)
+[OK]    sonda ef: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda af41: código 0 (foi 0)
+[OK]    sonda af41: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda be: código 0 (foi 0)
+[OK]    sonda be: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    regra fw-estado: pacotes aceites durante o passo 2 = 15077 (aceite: >= 1)
+[OK]    regra fws-voip-udp: pacotes aceites durante o passo 2 = 1 (aceite: >= 1)
+[OK]    regra fws-voip-tcp: pacotes aceites durante o passo 2 = 1 (aceite: >= 1)
+[OK]    regra fws-video-udp: pacotes aceites durante o passo 2 = 1 (aceite: >= 1)
+[OK]    regra fws-video-tcp: pacotes aceites durante o passo 2 = 1 (aceite: >= 1)
+[OK]    regra fws-bulk-tcp: pacotes aceites durante o passo 2 = 4 (aceite: >= 1)
+[OK]    regra fws-sondas-udp: pacotes aceites durante o passo 2 = 3 (aceite: >= 1)
+[FALHA] regra fws-icmp: pacotes aceites durante o passo 2 = 0 (aceite: >= 1)
+
+--- 3) PCs legítimos bloqueados em 22,80/tcp e excesso de ping (18:27:03)
+    [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+[OK]    PC-VoIP: 22,80/tcp bloqueadas (intruso.sh --firewall com código 0, foi 0)
+[OK]    PC-VoIP: tentativas não autorizadas que passaram = 0 (aceite: 0 a 0)
+    [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+[OK]    PC-Video: 22,80/tcp bloqueadas (intruso.sh --firewall com código 0, foi 0)
+[OK]    PC-Video: tentativas não autorizadas que passaram = 0 (aceite: 0 a 0)
+    [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+[OK]    PC-Bulk: 22,80/tcp bloqueadas (intruso.sh --firewall com código 0, foi 0)
+[OK]    PC-Bulk: tentativas não autorizadas que passaram = 0 (aceite: 0 a 0)
+[OK]    regra fw-drop: pacotes descartados dos PCs legítimos = 12 (aceite: >= 6)
+[FALHA] PC-VoIP: perda com 100 pings a 0.01 s (limite 10/s) (%) = ? (aceite: >= 30)
+[FALHA] regra fws-icmp-drop: pings em excesso descartados = 0 (aceite: >= 1)
+
+--- 4) PC-Intruso bloqueado em tudo (18:27:24)
+  Intruso: PC-Intruso -> 10.0.2.10  (2026-12-02 18:27:24)
+  Modo --firewall: espera-se tudo bloqueado
+  --- TCP ---
+    [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    5201/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    5202/tcp: sem resposta em 3s (descartado no caminho)
+    [OK]    5203/tcp: sem resposta em 3s (descartado no caminho)
+  --- UDP ---
+    [INFO]  5201/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+    [INFO]  5202/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+    [INFO]  5211/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+  --- ICMP ---
+    [OK]    ping 10.0.2.10: sem resposta (100% packet loss)
+  === Resumo: 0 tentativa(s) passaram, 6 bloqueada(s) ===
+[OK]    intruso.sh --firewall com código 0 (foi 0)
+[OK]    intruso: tentativas que passaram = 0 (aceite: 0 a 0)
+[OK]    regra fwi-drop: pacotes do intruso descartados = 73 (aceite: >= 10)
+[OK]    regra fwi-ssh: tentativas do intruso identificadas = 2 (aceite: >= 1)
+[OK]    regra fwi-http: tentativas do intruso identificadas = 2 (aceite: >= 1)
+[OK]    regra fwi-iperf-tcp: tentativas do intruso identificadas = 6 (aceite: >= 1)
+[OK]    regra fwi-iperf-udp: tentativas do intruso identificadas = 40 (aceite: >= 1)
+[OK]    regra fwi-sondas-udp: tentativas do intruso identificadas = 20 (aceite: >= 1)
+[OK]    regra fwi-icmp: tentativas do intruso identificadas = 3 (aceite: >= 1)
+[OK]    regra fws-voip-udp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-voip-tcp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-video-udp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-video-tcp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-bulk-tcp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-sondas-udp: nada do intruso aceite = 0 (aceite: 0 a 0)
+[OK]    regra fws-icmp: nada do intruso aceite = 0 (aceite: 0 a 0)
+
+--- 5) check_connectivity.sh --firewall (18:27:43)
+  === Resumo: 62 OK, 0 FALHA, 0 AVISO ===
+[OK]    check_connectivity.sh --firewall com código 0 (foi 0)
+[OK]    check_connectivity.sh --firewall com 0 FALHA
+
+--- 6) estado (evidência: regras com contadores) (18:27:57)
+  Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: estado
+  Data: 2026-12-02 18:27:57
+  
+  iptables -S FORWARD (R1-Firewall):
+    -P FORWARD ACCEPT
+    -A FORWARD -j QOS_FW
+  
+  iptables -L QOS_FW -v -n -x --line-numbers:
+    Chain QOS_FW (1 references)
+    num      pkts      bytes target     prot opt in     out     source               destination         
+    1       15077 14799195 ACCEPT    !icmp --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED /* fw-estado */
+    2           9      756 ACCEPT     icmp --  *      *       0.0.0.0/0            0.0.0.0/0            icmp !type 8 ctstate RELATED,ESTABLISHED /* fw-estado-icmp */
+    3          76     4524 QOS_FW_INTRUSO  all  --  *      *       10.0.1.13            0.0.0.0/0            /* fw-intruso */
+    4          10      676 QOS_FW_SERV  all  --  eth0   *       10.0.1.10            10.0.2.10            /* fw-legit-10.0.1.10 */
+    5          10      676 QOS_FW_SERV  all  --  eth0   *       10.0.1.11            10.0.2.10            /* fw-legit-10.0.1.11 */
+    6          12      824 QOS_FW_SERV  all  --  eth0   *       10.0.1.12            10.0.2.10            /* fw-legit-10.0.1.12 */
+    7          15      972 LOG        all  --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 10/min burst 10 /* fw-log */ LOG flags 0 level 4 prefix "FW-DROP "
+    8          15      972 DROP       all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* fw-drop */
+  
+  iptables -L QOS_FW_INTRUSO -v -n -x --line-numbers:
+    Chain QOS_FW_INTRUSO (1 references)
+    num      pkts      bytes target     prot opt in     out     source               destination         
+    1           2      120            tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:22 /* fwi-ssh */
+    2           2      120            tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:80 /* fwi-http */
+    3           6      360            tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpts:5201:5203 /* fwi-iperf-tcp */
+    4          40     2280            udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpts:5201:5203 /* fwi-iperf-udp */
+    5          20     1140            udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpts:5211:5213 /* fwi-sondas-udp */
+    6           6      504            icmp --  *      *       0.0.0.0/0            0.0.0.0/0            /* fwi-icmp */
+    7          14      882 LOG        all  --  *      *       0.0.0.0/0            0.0.0.0/0            limit: avg 10/min burst 10 /* fwi-log */ LOG flags 0 level 4 prefix "FW-INTRUSO "
+    8          76     4524 DROP       all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* fwi-drop */
+  
+  iptables -L QOS_FW_SERV -v -n -x --line-numbers:
+    Chain QOS_FW_SERV (3 references)
+    num      pkts      bytes target     prot opt in     out     source               destination         
+    1           1       32 ACCEPT     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:5201 ctstate NEW /* fws-voip-udp */
+    2           1       60 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:5201 ctstate NEW /* fws-voip-tcp */
+    3           1       32 ACCEPT     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:5202 ctstate NEW /* fws-video-udp */
+    4           1       60 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:5202 ctstate NEW /* fws-video-tcp */
+    5           4      240 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:5203 ctstate NEW /* fws-bulk-tcp */
+    6           3      276 ACCEPT     udp  --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpts:5211:5213 ctstate NEW /* fws-sondas-udp */
+    7           9      756 ACCEPT     icmp --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 limit: avg 10/sec burst 20 /* fws-icmp */
+    8           0        0 LOG        icmp --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 limit: avg 10/min burst 10 /* fws-icmp-log */ LOG flags 0 level 4 prefix "FW-ICMP-EXC "
+    9           0        0 DROP       icmp --  *      *       0.0.0.0/0            0.0.0.0/0            icmptype 8 /* fws-icmp-drop */
+  
+  rp_filter: all=0 default=0 eth0=0 eth1=0
+  LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+  
+  [OK] FORWARD com 1 salto para QOS_FW
+  [OK] o salto para QOS_FW é a 1.ª regra da FORWARD
+  [OK] cadeia QOS_FW com 8 regras
+  [OK] cadeia QOS_FW_INTRUSO com 8 regras
+  [OK] cadeia QOS_FW_SERV com 9 regras
+  ESTADO: ativa
+[OK]    estado com código 0 (foi 0)
+[INFO]  nf_log_all_netns=0 na VM: o LOG das namespaces não aparece no dmesg (os contadores acima são a evidência; ver --log-host)
+
+--- 7) --anti-spoofing (18:27:58)
+[OK]    ativar --anti-spoofing com código 0 (foi 0)
+[OK]    rp_filter (all) = 1 no R1 com --anti-spoofing (é 1)
+[FALHA] PC-VoIP: perda do ping com anti-spoofing (%) = ? (aceite: <= 0)
+[OK]    ativar sem --anti-spoofing com código 0 (foi 0)
+[OK]    rp_filter (all) reposto (0; é 0)
+
+--- 8) desativar (2 vezes) e reposição (18:27:58)
+  Modo VM — sessão: /tmp/pycore.42195 — nó: R1-Firewall — ação: desativar
+  [OK] firewall desativada em R1-Firewall (1 salto(s) removido(s) da FORWARD, cadeias QOS_FW QOS_FW_INTRUSO QOS_FW_SERV apagadas)
+  iptables -S FORWARD (R1-Firewall):
+    -P FORWARD ACCEPT
+[OK]    1.º desativar com código 0 (foi 0)
+[OK]    2.º desativar com código 0 (foi 0)
+[OK]    tabela filter do R1 igual à inicial
+[OK]    sem cadeias QOS_FW* no R1
+[OK]    estado com código 3 (inativa) (foi 3)
+[OK]    rp_filter (all) igual ao inicial (0; é 0)
+[FALHA] PC-Intruso volta a chegar ao Servidor: perda do ping (%) = ? (aceite: <= 34)
+[OK]    PC-Intruso: 80/tcp volta a chegar ao Servidor (tentativas que passaram) = 1 (aceite: 1 a 1)
+
+--- Limpeza
+  bash '/home/core/qsi/vnfs/firewall/firewall.sh' desativar --sessao '/tmp/pycore.42195'
+
+RESULTADO T12: FALHOU (8 verificação(ões); 1.ª: PC-VoIP: perda do ping a 10.0.2.10 (%) = ? (aceite: <= 0))
+Output: /home/core/qsi/experiments/testes/20261202_182636/T12.txt

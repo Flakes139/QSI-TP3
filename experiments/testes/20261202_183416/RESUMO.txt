@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261202_183416) =====
+Repositório: /home/core/qsi (commit defae2e)
+Sessão:      /tmp/pycore.42195
+Duração:     88 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T12_firewall             PASSOU                88s
+
+RESULTADO T12: PASSOU
+Total: 1 passaram, 0 falharam, 0 com erro de ambiente

@@ -9,9 +9,11 @@
 #   2) aplica o tbf do gargalo (scripts/bottleneck.sh, que zera os contadores)
 #      e grava `bottleneck.sh --show` antes (tbf_antes.txt), depois de cada
 #      repetição (tbf_rK.txt, contadores cumulativos) e no fim (tbf_depois.txt)
-#   3) garante que nenhuma VNF está ativa: R1 sem regras filter FORWARD além de
-#      ACCEPT (e política ACCEPT), R2 sem regras na tabela mangle, R3 eth1 sem
-#      qdisc de QoS (htb, ingress, ...). Se houver, aborta (ou só avisa com --forcar)
+#   3) garante que nenhuma VNF está ativa: R1 sem a cadeia QOS_FW da firewall
+#      (passo 11, vnfs/firewall/) ligada à FORWARD e sem regras filter FORWARD
+#      além de ACCEPT (e política ACCEPT), R2 sem regras na tabela mangle, R3
+#      eth1 sem qdisc de QoS (htb, ingress, ...). Se houver, aborta (ou só
+#      avisa com --forcar)
 #   4) arranca os servidores no Servidor (traffic/servidor.sh)
 #   5) corre traffic/run.sh N vezes (todas as classes + 3 sondas de RTT,
 #      --etiqueta baseline_rK, --saida <pasta>/rK), com PAUSA s entre
@@ -66,6 +68,7 @@ ETIQUETA="baseline"               # etiqueta de cada repetição: baseline_r1, b
 SERVER_IP="10.0.2.10"
 NO_SERVIDOR="Servidor"
 NO_FW="R1-Firewall"
+FW_CADEIA="QOS_FW"                # cadeia da firewall do passo 11 (vnfs/firewall/firewall.sh)
 NO_CLS="R2-Classifier"
 NO_POL="R3-Policer";  IF_POL="eth1"
 NO_GARGALO="R4-Monitor"; IF_GARGALO="eth1"
@@ -132,7 +135,8 @@ for n in "${NOS[@]}"; do
   [ -S "$SESS/$n" ] || { echo "Nó $n não encontrado na sessão ($SESS/$n)." >&2; exit 2; }
 done
 
-no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- "$@"; }
+# LC_ALL=C: no locale pt_PT o ping rejeita "-i 0.2" (espera vírgula) e traduz o output
+no() { local n="$1"; shift; vcmd -c "$SESS/$n" -- env LC_ALL=C "$@"; }
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 if [ -n "$SAIDA" ]; then
@@ -199,20 +203,26 @@ vnf_ok() { VNF_ESTADO+=("ok: $1"); echo "   [OK] $1"; }
 vnf_aviso() { VNF_ESTADO+=("aviso: $1"); echo "   [AVISO] $1"; }
 : >"$OUT/vnfs.txt"
 
-# R1: filter FORWARD só com política ACCEPT e regras -j ACCEPT
-if R1_FW="$(no "$NO_FW" iptables -S FORWARD </dev/null 2>&1)"; then
-  { echo "== $NO_FW: iptables -S FORWARD"; echo "$R1_FW"; echo; } >>"$OUT/vnfs.txt"
+# R1: sem a cadeia QOS_FW (firewall do passo 11) ligada à FORWARD, e filter
+# FORWARD só com política ACCEPT e regras -j ACCEPT
+if R1_FW="$(no "$NO_FW" iptables -S </dev/null 2>&1)"; then
+  { echo "== $NO_FW: iptables -S (tabela filter)"; echo "$R1_FW"; echo; } >>"$OUT/vnfs.txt"
   R1_POL="$(grep -E '^-P FORWARD ' <<<"$R1_FW" | awk '{print $3}' || true)"
   R1_REGRAS="$(grep -E '^-A FORWARD ' <<<"$R1_FW" | grep -Ev -- ' -j ACCEPT$' || true)"
-  if [ "${R1_POL:-ACCEPT}" != "ACCEPT" ]; then
+  R1_CADEIAS="$(grep -E "^-N ${FW_CADEIA}" <<<"$R1_FW" | awk '{print $2}' | tr '\n' ' ' || true)"
+  if grep -Eq -- "^-A FORWARD (.* )?-j ${FW_CADEIA}( |\$)" <<<"$R1_FW"; then
+    vnf_problema "$NO_FW: cadeia $FW_CADEIA ligada à FORWARD (firewall do passo 11 ativa; desativar com vnfs/firewall/desativar.sh)"
+  elif [ "${R1_POL:-ACCEPT}" != "ACCEPT" ]; then
     vnf_problema "$NO_FW: política FORWARD = $R1_POL (firewall do passo 11?)"
   elif [ -n "$R1_REGRAS" ]; then
     vnf_problema "$NO_FW: $(wc -l <<<"$R1_REGRAS") regra(s) FORWARD além de ACCEPT (firewall do passo 11?)"
+  elif [ -n "$R1_CADEIAS" ]; then
+    vnf_aviso "$NO_FW: cadeia(s) ${R1_CADEIAS}presentes mas não ligadas à FORWARD (sem efeito; limpar com vnfs/firewall/desativar.sh)"
   else
-    vnf_ok "$NO_FW: filter FORWARD só com ACCEPT"
+    vnf_ok "$NO_FW: filter FORWARD só com ACCEPT, sem a cadeia $FW_CADEIA"
   fi
 else
-  { echo "== $NO_FW: iptables -S FORWARD (falhou)"; echo "$R1_FW"; echo; } >>"$OUT/vnfs.txt"
+  { echo "== $NO_FW: iptables -S (falhou)"; echo "$R1_FW"; echo; } >>"$OUT/vnfs.txt"
   vnf_aviso "$NO_FW: não foi possível ler o iptables ($R1_FW)"
 fi
 

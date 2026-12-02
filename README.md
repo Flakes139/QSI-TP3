@@ -63,7 +63,8 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Bateria de testes no CORE (`testes/`, passo 8a): T01–T11 corridos na VM em 2026-12-02, 11/11 PASSOU (`experiments/testes/20261202_175352/RESUMO.txt`)
 - [x] Comportamento sem QoS observado (T08, 30 s): as sondas EF, AF41 e BE ficam todas com RTT p50 ~100 ms e p95 ~110 ms (fila do tbf cheia, sem diferenciação entre classes), contra ~0,4 ms sem carga
 - [ ] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s)
-- [ ] VNFs da cadeia (firewall, classificador, policer, monitor) e orquestração (passos 11–15)
+- [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
+- [ ] Restantes VNFs da cadeia (classificador, policer, monitor) e orquestração (passos 12–15)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -92,14 +93,20 @@ traffic/                   geração de tráfego e medição de RTT (passos 5 e 
   voip.sh                  PC-VoIP: UDP 100 kbit/s, payload 160 B, para 5201
   video.sh                 PC-Video: UDP 5 Mbit/s, para 5202
   bulk.sh                  PC-Bulk: TCP sem limite, para 5203
-  intruso.sh               PC-Intruso: tentativas a 22/80/5201-5203 tcp, UDP e ping (--firewall para o passo 11)
+  intruso.sh               PC-Intruso: tentativas a 22/80/5201-5203 tcp, UDP e ping (--firewall para o passo 11;
+                           --portas, --udp, --sem-udp, --sem-ping para testar também os PCs legítimos)
+vnfs/                      VNFs da cadeia (passos 11-15)
+  firewall/                VNF Controlo de Acesso no R1-Firewall (passo 11, iptables filter)
+    firewall.sh            regras e ações ativar | desativar | estado | zerar (VM via vcmd ou --local no R1)
+    ativar.sh, desativar.sh, estado.sh   atalhos para firewall.sh <ação>
+    teste.sh               teste isolado (atalho para testes/T12_firewall.sh)
 analysis/                  análise dos resultados (passo 8; corre fora do CORE)
   analisar.py              JSON do iperf3 + sondas -> CSV tidy e gráficos PNG; --comparar et=pasta ...
   tests/                   gerar_dados.py (dados fictícios com a estrutura real) e test_analisar.py (unittest)
 testes/                    bateria de testes no CORE (passo 8a; ver testes/README.md)
-  correr_todos.sh          corre T01..T11 (ou uma lista) e grava RESUMO.txt
-  T01_..T11_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
-                           baseline, análise
+  correr_todos.sh          corre T01..T12 (ou uma lista) e grava RESUMO.txt
+  T01_..T12_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
+                           baseline, análise, firewall (T12)
   lib.sh, util.py          funções comuns e extração de métricas
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
@@ -120,7 +127,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `vnfs/`, `monitoring/` (Docker: Prometheus e Grafana).
+Pastas previstas, criadas à medida que os passos avançam: `vnfs/classifier/`, `vnfs/policer/`, `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
 
 ## Como usar
 
@@ -151,10 +158,12 @@ Esperar cerca de 40 s depois do Start, para o OSPF convergir, e aplicar o gargal
 
 ```bash
 sudo bash /home/core/qsi/scripts/check_connectivity.sh               # todos os nós, via vcmd
-sudo bash /home/core/qsi/scripts/check_connectivity.sh --firewall    # depois da VNF firewall: espera o PC-Intruso bloqueado
+sudo bash /home/core/qsi/scripts/check_connectivity.sh --firewall    # com a VNF firewall ativa (passo 11): ver abaixo
 sudo bash /home/core/qsi/scripts/check_connectivity.sh --sessao /tmp/pycore.1   # escolher a sessão
 sudo bash /home/core/qsi/scripts/check_connectivity.sh --no-save     # só no ecrã, sem gravar ficheiro
 ```
+
+Com `--firewall`, o PC-Intruso e o ping do Servidor ao PC-VoIP (ligação iniciada do lado do Servidor) têm de ficar bloqueados, e o R1 tem de ter a cadeia `QOS_FW` ligada à FORWARD. Os PCs legítimos continuam a chegar ao Servidor. Esperado: 62 OK, 0 FALHA.
 
 O gargalo é verificado nos dois sentidos: o tbf na eth1 do R4 (`[AVISO]` se faltar, com a dica de correr o `bottleneck.sh`) e o limite do CORE na veth do host (`[FALHA]` se faltar).
 
@@ -222,7 +231,7 @@ sudo bash /home/core/qsi/scripts/baseline.sh --forcar        # continua mesmo co
 python3 /home/core/qsi/scripts/baseline_resumo.py /home/core/qsi/experiments/baseline/<AAAAMMDD_HHMMSS>   # refazer o resumo
 ```
 
-O script confirma a sessão (ping do PC-VoIP ao Servidor), aplica o tbf do gargalo e grava os contadores antes, depois de cada repetição e no fim, e confirma que nenhuma VNF está ativa (R1 sem regras FORWARD além de ACCEPT, R2 sem regras mangle, R3 eth1 sem qdisc de QoS); se houver, aborta com código 3. Depois arranca o Servidor e corre o `traffic/run.sh` N vezes (`--etiqueta baseline_rK`), com uma pausa entre repetições (`-p`, 15 s por omissão). No fim mostra, por classe e por sonda, a média e o desvio entre repetições do débito, perda, jitter e RTT p50/p95, e compara com os limites da proposta. Tudo fica em `experiments/baseline/<AAAAMMDD_HHMMSS>/`; basta fazer commit dessa pasta.
+O script confirma a sessão (ping do PC-VoIP ao Servidor), aplica o tbf do gargalo e grava os contadores antes, depois de cada repetição e no fim, e confirma que nenhuma VNF está ativa (R1 sem a cadeia `QOS_FW` da firewall ligada à FORWARD nem outras regras FORWARD além de ACCEPT, R2 sem regras mangle, R3 eth1 sem qdisc de QoS); se houver, aborta com código 3. Depois arranca o Servidor e corre o `traffic/run.sh` N vezes (`--etiqueta baseline_rK`), com uma pausa entre repetições (`-p`, 15 s por omissão). No fim mostra, por classe e por sonda, a média e o desvio entre repetições do débito, perda, jitter e RTT p50/p95, e compara com os limites da proposta. Tudo fica em `experiments/baseline/<AAAAMMDD_HHMMSS>/`; basta fazer commit dessa pasta.
 
 ### Análise dos resultados (passo 8)
 
@@ -238,12 +247,37 @@ python3 -m unittest discover -s analysis/tests -v                  # teste sobre
 
 Gera `resumo_classes.csv`, `resumo_sondas.csv`, `series_iperf.csv` (1 s), `rtt_pacotes.csv`, `tbf.csv` e `agregado.csv`, e os gráficos `debito_tempo.png`, `rtt_tempo.png`, `rtt_cdf.png` e `perda_jitter.png`. Este último tem as linhas dos requisitos: VoIP jitter ≤ 30 ms, perda ≤ 1 % e RTT ≤ 150 ms.
 
+### VNF Controlo de Acesso no R1 (passo 11)
+
+A firewall do R1 olha para o emissor. Os PCs legítimos (10.0.1.10–12, entrada pela eth0) só podem abrir ligações para 10.0.2.10 em 5201/udp+tcp, 5202/udp+tcp (dados e controlo do iperf3), 5203/tcp, 5211–5213/udp (sondas) e ping limitado a 10/s. O PC-Intruso (10.0.1.13) é descartado em tudo, com contadores por serviço tentado (22, 80, 5201–5203, sondas, ICMP). As respostas passam pela regra `ESTABLISHED,RELATED`. Os restantes pacotes são registados (`LOG`, com limite) e descartados. As regras ficam em cadeias próprias (`QOS_FW`, `QOS_FW_INTRUSO`, `QOS_FW_SERV`), ligadas à FORWARD por um único salto. A política da FORWARD não muda, por isso desativar repõe a tabela como estava. A lista ordenada das regras está no cabeçalho de `vnfs/firewall/firewall.sh`. Num terminal da VM, fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/vnfs/firewall/ativar.sh                   # ativar (idempotente; contadores a zero)
+sudo bash /home/core/qsi/vnfs/firewall/estado.sh                   # regras com contadores (evidência); código 3 se inativa
+sudo bash /home/core/qsi/vnfs/firewall/desativar.sh                # desativar (idempotente)
+sudo bash /home/core/qsi/vnfs/firewall/ativar.sh --anti-spoofing   # mais rp_filter=1 no R1 (reposto ao desativar)
+sudo bash /home/core/qsi/vnfs/firewall/estado.sh --log-host        # liga o LOG das namespaces na VM (dmesg | grep FW-)
+sudo bash /home/core/qsi/vnfs/firewall/teste.sh                    # teste isolado (= testes/T12_firewall.sh)
+```
+
+No terminal do nó R1-Firewall: `bash /home/core/qsi/vnfs/firewall/firewall.sh ativar --local` (também aceita `desativar`, `estado` e `zerar`). Noutro nó, o script recusa correr. Para ver o efeito à mão, com a firewall ativa:
+
+```bash
+sudo vcmd -c /tmp/pycore.<N>/PC-Intruso -- bash /home/core/qsi/traffic/intruso.sh --firewall     # tudo [OK] (bloqueado), código 0
+sudo vcmd -c /tmp/pycore.<N>/PC-VoIP -- bash /home/core/qsi/traffic/intruso.sh --portas 22,80 --sem-udp --sem-ping --firewall
+sudo bash /home/core/qsi/scripts/check_connectivity.sh --firewall   # 62 OK, 0 FALHA
+sudo bash /home/core/qsi/vnfs/firewall/estado.sh                    # contadores fwi-* (intruso) e fw-drop a subir
+```
+
+O `LOG` dentro de um nó do CORE só aparece no `dmesg` da VM com `net.netfilter.nf_log_all_netns=1` (opção `--log-host`). Os contadores por regra funcionam sempre. A firewall também se perde com o Stop da sessão.
+
 ### Testes no CORE
 
 Com a sessão em Start (~40 s), num terminal da VM fora dos nós:
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T11 (~5 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T12 (~8 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 ```
 

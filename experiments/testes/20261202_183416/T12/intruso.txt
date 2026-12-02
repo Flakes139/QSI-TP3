@@ -1,0 +1,15 @@
+Intruso: PC-Intruso -> 10.0.2.10  (2026-12-02 18:35:09)
+Modo --firewall: espera-se tudo bloqueado
+--- TCP ---
+  [OK]    22/tcp: sem resposta em 3s (descartado no caminho)
+  [OK]    80/tcp: sem resposta em 3s (descartado no caminho)
+  [OK]    5201/tcp: sem resposta em 3s (descartado no caminho)
+  [OK]    5202/tcp: sem resposta em 3s (descartado no caminho)
+  [OK]    5203/tcp: sem resposta em 3s (descartado no caminho)
+--- UDP ---
+  [INFO]  5201/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+  [INFO]  5202/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+  [INFO]  5211/udp: 20 datagramas enviados (UDP sem resposta; confirmar nos contadores do R1: vnfs/firewall/estado.sh)
+--- ICMP ---
+  [OK]    ping 10.0.2.10: sem resposta (100% packet loss)
+=== Resumo: 0 tentativa(s) passaram, 6 bloqueada(s) ===
