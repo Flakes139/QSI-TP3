@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261204_121852) =====
+Repositório: /home/core/QSI-TP3 (commit 11ccced)
+Sessão:      /tmp/pycore.1
+Duração:     0 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T13_classifier           ERRO DE AMBIENTE       0s
+
+RESULTADO T13: ERRO DE AMBIENTE (nó Servidor não existe na sessão /tmp/pycore.1)
+Total: 0 passaram, 0 falharam, 1 com erro de ambiente

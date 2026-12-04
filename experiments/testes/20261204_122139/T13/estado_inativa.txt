@@ -1,0 +1,33 @@
+Regra (iptables -t mangle -L FORWARD -v -n):
+  Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+      pkts      bytes target     prot opt in     out     source               destination         
+Fila NFQUEUE (fila, portid, em espera, modo, alcance, descartados, ...):
+Estatísticas (/tmp/qsi-cls/R2-Classifier.json):
+  {
+   "estado": "parado",
+   "motor": "scapy",
+   "pid": 114,
+   "atualizado": "2026-12-04 12:22:52",
+   "pacotes_total": 9169,
+   "classes": {
+    "EF": {
+     "pacotes": 590,
+     "remarcados": 590
+    },
+    "AF41": {
+     "pacotes": 3246,
+     "remarcados": 3246
+    },
+    "BE": {
+     "pacotes": 5333,
+     "remarcados": 0
+    }
+   },
+   "erros": 0,
+   "tempo_processamento_us": {
+    "media": 343.8,
+    "p50": 351.1,
+    "p95": 527.7,
+    "max": 14405.3
+   }
+  }ESTADO: inativa

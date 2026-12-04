@@ -1,0 +1,9 @@
+===== T13 — VNF Classificação no R2-Classifier =====
+Data:        2026-12-04 12:18:52
+Repositório: /home/core/QSI-TP3 (commit 11ccced)
+Resultados:  /home/core/QSI-TP3/experiments/testes/20261204_121852/T13
+Sessão:      /tmp/pycore.1
+[ERRO]  nó Servidor não existe na sessão /tmp/pycore.1
+
+RESULTADO T13: ERRO DE AMBIENTE (nó Servidor não existe na sessão /tmp/pycore.1)
+Output: /home/core/QSI-TP3/experiments/testes/20261204_121852/T13.txt

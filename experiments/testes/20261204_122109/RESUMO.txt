@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261204_122109) =====
+Repositório: /home/core/QSI-TP3 (commit 11ccced)
+Sessão:      /tmp/pycore.1
+Duração:     1 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T13_classifier           ERRO DE AMBIENTE       1s
+
+RESULTADO T13: ERRO DE AMBIENTE (PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start))
+Total: 0 passaram, 0 falharam, 1 com erro de ambiente

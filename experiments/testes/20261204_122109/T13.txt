@@ -1,0 +1,12 @@
+===== T13 — VNF Classificação no R2-Classifier =====
+Data:        2026-12-04 12:21:09
+Repositório: /home/core/QSI-TP3 (commit 11ccced)
+Resultados:  /home/core/QSI-TP3/experiments/testes/20261204_122109/T13
+Sessão:      /tmp/pycore.1
+[ERRO]  PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start)
+
+--- Limpeza
+  bash '/home/core/QSI-TP3/vnfs/classifier/classifier.sh' desativar --sessao '/tmp/pycore.1'
+
+RESULTADO T13: ERRO DE AMBIENTE (PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start))
+Output: /home/core/QSI-TP3/experiments/testes/20261204_122109/T13.txt

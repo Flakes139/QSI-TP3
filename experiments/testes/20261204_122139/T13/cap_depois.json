@@ -1,0 +1,15 @@
+{
+ "iface": "eth0",
+ "destino": "10.0.2.10",
+ "por_servico": {
+  "udp/5211": {
+   "pacotes": 120,
+   "dscp": {
+    "BE": 120
+   },
+   "ecn": {
+    "0": 120
+   }
+  }
+ }
+}
