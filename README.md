@@ -12,7 +12,7 @@ O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
 - **Emulador:** [CORE](https://github.com/coreemu/core), numa VM Linux. Cada nó do CORE é um namespace Linux, por isso cada VNF é uma função de rede em software, sem hardware físico.
 - **Versão do CORE:** 7.5.2 (202111010). O `vcmd` está disponível e permite correr comandos em qualquer nó a partir de um terminal da VM. O limite de débito de um link é aplicado na veth do lado do host (namespace principal da VM), não dentro do nó, e só limita um sentido (ver "Gargalo").
 - **Repositório na VM:** `/home/core/qsi` ou a pasta partilhada do VirtualBox `/media/sf_QSI-TP3` (a mesma pasta do repositório no Windows). Os comandos abaixo usam `/home/core/qsi`, mas qualquer dos dois serve: os scripts resolvem os caminhos (outros scripts, `experiments/`) a partir da própria localização, por isso não dependem de um caminho fixo nem do diretório atual. Usar sempre caminhos absolutos, porque o terminal de um nó do CORE não abre na raiz do repositório. Na pasta partilhada (`vboxsf`) o `chown` dos resultados não tem efeito (os ficheiros já pertencem ao utilizador da VM), o que não é problema.
-- **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), iptables mangle/Scapy (classificação DSCP), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
+- **Ferramentas previstas:** iperf3 (tráfego), iptables/nftables (controlo de acesso), Python com NetfilterQueue (NFQUEUE) e Scapy (classificação DSCP no R2), `tc` (policiamento e escalonamento), sFlow, Prometheus e Grafana em Docker (monitorização), sonda UDP de eco (RTT por classe) e um controlador de escalonamento dinâmico sobre o `tc`.
 
 ## Topologia
 
@@ -29,7 +29,7 @@ PC-Intruso 10.0.1.13 ─┘        10.0.1.1     10.0.12.0/24    10.0.23.0/24  10
 | Nó | Papel (VNF) | Interfaces |
 |---|---|---|
 | R1-Firewall | Controlo de acesso pelo emissor: aceita dos PCs legítimos, só para 10.0.2.10, 5201/udp+tcp e 5202/udp+tcp (o iperf3 usa um canal de controlo TCP na mesma porta), 5203/tcp, 5211–5213/udp (sondas de RTT) e ping com limite de taxa, mais as respostas por estado; identifica o PC-Intruso (10.0.1.13) pela origem e pelos serviços não autorizados (ex.: 22/tcp, 80/tcp); descarta e regista o resto | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
-| R2-Classifier | Classificação pelo destino: marca DSCP por IP de destino + protocolo + porta (udp/5201 VoIP → EF, udp/5202 Vídeo → AF41, tcp/5203 Bulk e restante → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
+| R2-Classifier | Classificação pelo destino, em Python (`classifier.py` via NFQUEUE): marca DSCP por IP de destino + protocolo + porta (udp/5201 VoIP → EF, udp/5202 Vídeo → AF41, tcp/5203 Bulk e restante → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
 | R3-Policer | Policiamento (token bucket) e escalonamento por prioridade (`tc htb`) na eth1 | eth0 10.0.23.3/24 · eth1 10.0.34.3/24 |
 | R4-Monitor | Monitorização: recolha e exportação de métricas | eth0 10.0.34.4/24 · eth1 10.0.2.1/24 |
 | Servidor | Destino de todo o tráfego (servidores iperf3) | eth0 10.0.2.10/24 |
@@ -64,7 +64,8 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Comportamento sem QoS observado (T08, 30 s): as sondas EF, AF41 e BE ficam todas com RTT p50 ~100 ms e p95 ~110 ms (fila do tbf cheia, sem diferenciação entre classes), contra ~0,4 ms sem carga
 - [ ] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s)
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
-- [ ] Restantes VNFs da cadeia (classificador, policer, monitor) e orquestração (passos 12–15)
+- [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. **Falta correr o T13 na VM**
+- [ ] Restantes VNFs da cadeia (policer, monitor) e orquestração (passos 13–15)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -100,13 +101,17 @@ vnfs/                      VNFs da cadeia (passos 11-15)
     firewall.sh            regras e ações ativar | desativar | estado | zerar (VM via vcmd ou --local no R1)
     ativar.sh, desativar.sh, estado.sh   atalhos para firewall.sh <ação>
     teste.sh               teste isolado (atalho para testes/T12_firewall.sh)
+  classifier/              VNF Classificação no R2-Classifier (passo 12, Python + NFQUEUE)
+    classifier.py          o classificador: tabela CLASSES (destino -> rótulo EF/AF41/BE), motores bytes e scapy, estatísticas
+    classifier.sh          ativar | desativar | estado (regra NFQUEUE na mangle do R2 e arranque do Python, via vcmd ou --local)
+    verificar_dscp.py      capturar (conta DSCP/ECN por serviço no R3) e enviar (UDP já marcado, para testar a remarcação)
 analysis/                  análise dos resultados (passo 8; corre fora do CORE)
   analisar.py              JSON do iperf3 + sondas -> CSV tidy e gráficos PNG; --comparar et=pasta ...
   tests/                   gerar_dados.py (dados fictícios com a estrutura real) e test_analisar.py (unittest)
 testes/                    bateria de testes no CORE (passo 8a; ver testes/README.md)
-  correr_todos.sh          corre T01..T12 (ou uma lista) e grava RESUMO.txt
-  T01_..T12_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
-                           baseline, análise, firewall (T12)
+  correr_todos.sh          corre T01..T13 (ou uma lista) e grava RESUMO.txt
+  T01_..T13_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
+                           baseline, análise, firewall (T12), classificador (T13)
   lib.sh, util.py          funções comuns e extração de métricas
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
@@ -122,12 +127,13 @@ experiments/
   testes/<AAAAMMDD_HHMMSS>/               resultados da bateria de testes: RESUMO.txt, TXX.txt e TXX/
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
+  classifier_explicacao.md o que foi feito no classificador (passo 12) e porquê
   img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
                            foi compilado online, por isso a compilação local falha sem ela
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `vnfs/classifier/`, `vnfs/policer/`, `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
+Pastas previstas, criadas à medida que os passos avançam: `vnfs/policer/`, `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
 
 ## Como usar
 
@@ -271,13 +277,55 @@ sudo bash /home/core/qsi/vnfs/firewall/estado.sh                    # contadores
 
 O `LOG` dentro de um nó do CORE só aparece no `dmesg` da VM com `net.netfilter.nf_log_all_netns=1` (opção `--log-host`). Os contadores por regra funcionam sempre. A firewall também se perde com o Stop da sessão.
 
+### VNF Classificação no R2 (passo 12)
+
+O R2 dá a cada pacote um rótulo pelo destino e escreve-o no DSCP. Uma regra na tabela mangle do R2 (`-i eth0 -j NFQUEUE --queue-num 0 --queue-bypass`) entrega ao `classifier.py` os pacotes que vêm do R1. O programa lê o IP, o protocolo e a porta de destino, procura o rótulo na tabela `CLASSES` (no topo do ficheiro), escreve o DSCP sem mexer nos bits ECN e devolve o pacote ao kernel.
+
+| Destino 10.0.2.10 | Rótulo (DSCP) |
+|---|---|
+| udp/5201 (VoIP), udp/5211 (sonda EF) | EF (46) |
+| udp/5202 (vídeo), udp/5212 (sonda AF41) | AF41 (34) |
+| tcp/5203 (bulk), udp/5213 (sonda BE), tudo o resto | BE (0) |
+
+- Pacotes que chegam já marcados são corrigidos, por isso um cliente não se pode dar prioridade.
+- Se o Python parar, os pacotes passam sem marca (`--queue-bypass`) em vez de se perderem.
+- Há dois motores com o mesmo resultado: `bytes` (omissão, lê os bytes diretamente) e `scapy` (para comparar a sobrecarga).
+
+Dependências na VM (uma vez; os nós usam o Python da VM):
+
+```bash
+sudo apt install build-essential python3-dev python3-pip libnetfilter-queue-dev libnfnetlink-dev
+```
+
+```bash
+sudo pip3 install NetfilterQueue scapy
+```
+
+Num terminal da VM, fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/vnfs/classifier/classifier.sh ativar                 # motor bytes
+sudo bash /home/core/qsi/vnfs/classifier/classifier.sh ativar --motor scapy   # motor Scapy
+sudo bash /home/core/qsi/vnfs/classifier/classifier.sh estado                 # regra, fila e estatísticas; código 3 se inativa
+sudo bash /home/core/qsi/vnfs/classifier/classifier.sh desativar
+```
+
+As estatísticas (pacotes e remarcações por classe, tempo no Python por pacote) ficam em `/tmp/qsi-cls/R2-Classifier.json`, reescritas a cada segundo. Para ver as marcas à mão, à entrada do R3, enquanto corre tráfego (por exemplo `traffic/run.sh -t 10`):
+
+```bash
+sudo vcmd -c /tmp/pycore.<N>/R3-Policer -- python3 /home/core/qsi/vnfs/classifier/verificar_dscp.py capturar -i eth0 -t 15 --json /tmp/dscp.json
+```
+
+Como a regra fica na mangle do R2, o `baseline.sh` deteta o classificador ativo e recusa correr. O classificador perde-se com o Stop da sessão. O porquê das escolhas está em [`docs/classifier_explicacao.md`](docs/classifier_explicacao.md).
+
 ### Testes no CORE
 
 Com a sessão em Start (~40 s), num terminal da VM fora dos nós:
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T12 (~8 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T13 (~10 min)
 sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
+sudo bash /home/core/qsi/testes/correr_todos.sh T13        # só o classificador do R2 (passo 12)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 ```
 
