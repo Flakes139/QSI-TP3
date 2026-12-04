@@ -64,7 +64,7 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Comportamento sem QoS observado (T08, 30 s): as sondas EF, AF41 e BE ficam todas com RTT p50 ~100 ms e p95 ~110 ms (fila do tbf cheia, sem diferenciação entre classes), contra ~0,4 ms sem carga
 - [ ] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s)
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
-- [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. **Falta correr o T13 na VM**
+- [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. testado na VM: T13 PASSOU (`experiments/testes/20261204_122139/`); sonda EF p95 0,66 ms sem VNF, 0,77 ms com bytes, 1,40 ms com scapy
 - [ ] Restantes VNFs da cadeia (policer, monitor) e orquestração (passos 13–15)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
