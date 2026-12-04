@@ -1,0 +1,6 @@
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-A FORWARD -i eth0 -m comment --comment cls-nfqueue -j NFQUEUE --queue-num 0 --queue-bypass

@@ -1,0 +1,28 @@
+{
+ "estado": "a correr",
+ "motor": "bytes",
+ "pid": 82,
+ "atualizado": "2026-12-04 12:22:23",
+ "pacotes_total": 9170,
+ "classes": {
+  "EF": {
+   "pacotes": 590,
+   "remarcados": 590
+  },
+  "AF41": {
+   "pacotes": 3246,
+   "remarcados": 3246
+  },
+  "BE": {
+   "pacotes": 5334,
+   "remarcados": 0
+  }
+ },
+ "erros": 0,
+ "tempo_processamento_us": {
+  "media": 56.5,
+  "p50": 57.1,
+  "p95": 96.5,
+  "max": 1867.6
+ }
+}

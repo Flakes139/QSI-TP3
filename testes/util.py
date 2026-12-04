@@ -14,6 +14,10 @@
 #   linhas CSV [P]    P{LINHAS} = linhas de dados (sem o cabeçalho)
 #   tbf FICH [P]      saída de bottleneck.sh --show: P{TBF_PKT,TBF_DROP}
 #   intruso FICH [P]  intruso.txt: P{PASSARAM,BLOQUEADAS}
+#   dscp FICH SERV DSCP [P]  captura do verificar_dscp.py, serviço SERV (ex. udp/5201)
+#                     com DSCP esperado (ex. EF): P{PACOTES,CERTOS,ERRADOS,MARCAS,ECN}
+#   classificador FICH [P]  estatísticas do classifier.py: P{ESTADO,MOTOR,TOTAL,EF,AF41,BE,
+#                     REMARCADOS,ERROS,MEDIA_US,P95_US,MAX_US}
 #   razao V1 V2 ...   RAZAO = max/min dos valores (vazio se algum faltar ou for <= 0)
 # Valores em falta ficam vazios.
 # =============================================================================
@@ -110,6 +114,49 @@ def intruso(caminho):
     return {"PASSARAM": int(m.group(1)), "BLOQUEADAS": int(m.group(2))}
 
 
+def _json(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def dscp(caminho, servico, esperado):
+    """Captura do verificar_dscp.py: pacotes do serviço, quantos com o DSCP esperado, marcas e ECN."""
+    r = {"PACOTES": None, "CERTOS": None, "ERRADOS": None, "MARCAS": "", "ECN": ""}
+    d = _json(caminho)
+    if d is None:
+        return r
+    s = d.get("por_servico", {}).get(servico)
+    if s is None:
+        r.update(PACOTES=0, CERTOS=0, ERRADOS=0)
+        return r
+    marcas = s.get("dscp", {})
+    certos = marcas.get(esperado, 0)
+    r.update(PACOTES=s.get("pacotes", 0), CERTOS=certos, ERRADOS=s.get("pacotes", 0) - certos,
+             MARCAS=",".join("%s:%d" % kv for kv in sorted(marcas.items())),
+             ECN=",".join("%s:%d" % kv for kv in sorted(s.get("ecn", {}).items())))
+    return r
+
+
+def classificador(caminho):
+    """Estatísticas do classifier.py (/tmp/qsi-cls/<nó>.json)."""
+    r = {"ESTADO": "", "MOTOR": "", "TOTAL": None, "EF": None, "AF41": None, "BE": None,
+         "REMARCADOS": None, "ERROS": None, "MEDIA_US": None, "P95_US": None, "MAX_US": None}
+    d = _json(caminho)
+    if d is None:
+        return r
+    cl = d.get("classes", {})
+    t = d.get("tempo_processamento_us", {}) or {}
+    r.update(ESTADO=d.get("estado", ""), MOTOR=d.get("motor", ""), TOTAL=d.get("pacotes_total"),
+             EF=cl.get("EF", {}).get("pacotes", 0), AF41=cl.get("AF41", {}).get("pacotes", 0),
+             BE=cl.get("BE", {}).get("pacotes", 0),
+             REMARCADOS=sum(c.get("remarcados", 0) for c in cl.values()), ERROS=d.get("erros"),
+             MEDIA_US=t.get("media"), P95_US=t.get("p95"), MAX_US=t.get("max"))
+    return r
+
+
 def razao(valores):
     try:
         v = [float(x) for x in valores]
@@ -135,8 +182,14 @@ def main(a):
     cmd = a[0]
     if cmd == "razao":
         r, pref = razao(a[1:]), ""
+    elif cmd == "dscp":
+        if len(a) < 4:
+            print("uso: util.py dscp FICH SERVICO DSCP_ESPERADO [PREFIXO]", file=sys.stderr)
+            return 2
+        r, pref = dscp(a[1], a[2], a[3]), (a[4] if len(a) > 4 else "")
     else:
-        f = {"iperf": iperf, "sonda": sonda, "linhas": linhas, "tbf": tbf, "intruso": intruso}.get(cmd)
+        f = {"iperf": iperf, "sonda": sonda, "linhas": linhas, "tbf": tbf, "intruso": intruso,
+             "classificador": classificador}.get(cmd)
         if f is None:
             print("subcomando desconhecido: %s" % cmd, file=sys.stderr)
             return 2

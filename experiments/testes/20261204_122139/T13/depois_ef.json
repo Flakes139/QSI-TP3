@@ -1,0 +1,30 @@
+{
+  "classe": "ef",
+  "origem": "PC-VoIP",
+  "servidor": "10.0.2.10",
+  "porta": 5211,
+  "taxa_pps": 20.0,
+  "tamanho_bytes": 64,
+  "duracao_s": 6.0,
+  "timeout_s": 1.0,
+  "inicio_unix": 1796386972.526712,
+  "interrompido": false,
+  "enviados": 120,
+  "recebidos": 120,
+  "perdidos": 0,
+  "perda_pct": 0.0,
+  "tardios": 0,
+  "duplicados": 0,
+  "fora_de_ordem": 0,
+  "invalidos": 0,
+  "recusados_icmp": 0,
+  "rtt_ms": {
+    "min": 0.275,
+    "media": 0.578,
+    "p50": 0.548,
+    "p95": 0.768,
+    "p99": 1.127,
+    "max": 1.78
+  },
+  "jitter_ms": 0.108
+}

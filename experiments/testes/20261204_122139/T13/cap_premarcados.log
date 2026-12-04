@@ -1,0 +1,4 @@
+captura pronta em eth0 (6 s)
+udp/5211        20 pacotes  DSCP {'EF': 20}  ECN {'0': 20}
+udp/5212        20 pacotes  DSCP {'AF41': 20}  ECN {'2': 20}
+udp/5213        20 pacotes  DSCP {'BE': 20}  ECN {'0': 20}
