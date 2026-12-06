@@ -1,0 +1,28 @@
+{
+ "estado": "a correr",
+ "motor": "scapy",
+ "pid": 111,
+ "atualizado": "2026-12-06 00:41:29",
+ "pacotes_total": 9140,
+ "classes": {
+  "EF": {
+   "pacotes": 590,
+   "remarcados": 590
+  },
+  "AF41": {
+   "pacotes": 3246,
+   "remarcados": 3246
+  },
+  "BE": {
+   "pacotes": 5304,
+   "remarcados": 0
+  }
+ },
+ "erros": 0,
+ "tempo_processamento_us": {
+  "media": 326.0,
+  "p50": 328.4,
+  "p95": 572.8,
+  "max": 6081.4
+ }
+}

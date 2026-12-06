@@ -5,9 +5,10 @@ Scripts para correr **na VM**, num terminal normal (fora dos nós), com a sessã
 ## Como correr
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # todos, por ordem (~10 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # todos, por ordem (~12 min)
 sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
 sudo bash /home/core/qsi/testes/correr_todos.sh T13        # só o classificador do R2 (passo 12)
+sudo bash /home/core/qsi/testes/correr_todos.sh T14        # só o policer do R3, com a cadeia R1+R2+R3 (passo 13)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 sudo bash /home/core/qsi/testes/correr_todos.sh --listar   # lista
 sudo bash /home/core/qsi/testes/T03_servidor.sh            # um teste sozinho
@@ -17,7 +18,7 @@ Também funciona a partir de `/media/sf_QSI-TP3/testes/...`, porque os caminhos 
 
 Os resultados ficam em `experiments/testes/<AAAAMMDD_HHMMSS>/`: `TXX.txt` com o output de cada teste, `TXX/` com os dados gerados (JSON do iperf3, CSV das sondas, saídas dos scripts) e `RESUMO.txt` com a tabela PASSOU/FALHOU.
 
-O T11 precisa do matplotlib no python3 da VM: `sudo apt install python3-matplotlib`. Sem ele, o T11 dá ERRO DE AMBIENTE (código 2), não FALHOU. O T13 precisa da NetfilterQueue (`sudo apt install build-essential python3-dev python3-pip libnetfilter-queue-dev libnfnetlink-dev` e depois `sudo pip3 install NetfilterQueue`); sem ela dá ERRO DE AMBIENTE. Com o Scapy instalado (`sudo pip3 install scapy`) o T13 também compara o motor `scapy`.
+O T11 precisa do matplotlib no python3 da VM: `sudo apt install python3-matplotlib`. Sem ele, o T11 dá ERRO DE AMBIENTE (código 2), não FALHOU. O T13 precisa da NetfilterQueue (`sudo apt install build-essential python3-dev python3-pip libnetfilter-queue-dev libnfnetlink-dev` e depois `sudo pip3 install NetfilterQueue`); sem ela dá ERRO DE AMBIENTE. Com o Scapy instalado (`sudo pip3 install scapy`) o T13 também compara o motor `scapy`. O T14 ativa também o classificador, por isso precisa da mesma NetfilterQueue; sem ela, ou se a firewall ou o classificador não ativarem, dá ERRO DE AMBIENTE.
 
 ## Testes
 
@@ -36,8 +37,9 @@ O T11 precisa do matplotlib no python3 da VM: `sudo apt install python3-matplotl
 | T11 | `analysis/analisar.py` sobre o T10/baseline e o T08/run desta bateria (ou sobre as pastas mais recentes de `experiments/`), mais o modo `--comparar`. Esperado: CSV com dados, séries com o tamanho esperado e 4 PNG | 8 | ~10 s |
 | T12 | VNF firewall do R1 (`vnfs/firewall/`). Esperado: `ativar` duas vezes com as mesmas regras (8 + 8 + 9 nas cadeias `QOS_FW`, `QOS_FW_INTRUSO` e `QOS_FW_SERV`, 1 salto na FORWARD, sem duplicados, política ACCEPT). Os PCs legítimos têm ping sem perda, VoIP 0,09–0,11, vídeo 4,6–5,2 e bulk ≥ 5 Mbit/s (5 s cada), bulk `-R` ≥ 5 Mbit/s e as 3 sondas com perda ≤ 1 %, mas ficam bloqueados em 22/80 tcp (regra `fw-drop` a subir); com 100 pings a 100/s, perda ≥ 30 % (limite de 10/s). O PC-Intruso fica bloqueado em tudo (`intruso.sh --firewall`), com os contadores `fwi-*` a subir e nenhum `fws-*`. `check_connectivity.sh --firewall` sem FALHA. `--anti-spoofing` põe o rp_filter a 1 e o rp_filter é reposto depois. `desativar` duas vezes repõe a tabela filter inicial (`estado` com código 3) e o intruso volta a passar. A firewall é sempre desativada no fim | 11 | ~2,5 min |
 | T13 | VNF classificador do R2 (`vnfs/classifier/`), com as marcas vistas à entrada do R3 (`verificar_dscp.py capturar`). A mesma carga (VoIP, vídeo, 3 sondas, ping, bulk) corre sem classificador, com o motor `bytes` e com o motor `scapy` (se instalado). Esperado: sem classificador, tudo BE; com ele, udp/5201 e 5211 só EF, udp/5202 e 5212 só AF41, tcp/5203, udp/5213 e ICMP só BE; perda ≤ 1 % no VoIP, vídeo e sonda EF e bulk ≥ 5 Mbit/s; estatísticas com as 3 classes e 0 erros. Datagramas pré-marcados são corrigidos (5212 com EF+ECN 2 chega AF41 com ECN 2). `desativar` repõe a mangle inicial (`estado` com código 3). Grava `T13/comparacao.csv` (RTT da sonda EF, perdas, tempo no Python por pacote em cada cenário) para os gráficos | 12 | ~1,5 min |
+| T14 | VNF policer/escalonador do R3 (`vnfs/policer/`), com a cadeia R1 firewall + R2 classificador + R3 policer. Esperado: `ativar` duas vezes com a mesma estrutura (htb `1:` na raiz da eth1, 4 classes, 3 filtros u32 por dsfield, 1 police, folhas pfifo) e `estado` com código 0. Com `run.sh -t 30` e as 3 classes: sonda EF com RTT p50 ≤ 5 ms e p95 ≤ 20 ms (sem QoS: ~99/110 ms), sonda BE com p50 ≥ 5 × o da EF, VoIP com perda ≤ 1 %, vídeo 4,6–5,2 Mbit/s recebidos com perda ≤ 1 %, bulk ≥ 2 Mbit/s, e contadores das classes EF (≥ 1000 pacotes), AF41 (≥ 5000) e BE (≥ 1000) a subir; mostra também os descartes do police e do tbf do R4. Vídeo a 7 Mbit/s durante 10 s: police com ≥ 100 pacotes descartados e overlimits a subir, vídeo recebido 4,5–5,5 Mbit/s. `desativar` duas vezes deixa a eth1 do R3 em `noqueue` (`estado` com código 3). Desativa sempre no fim o policer, o classificador e a firewall | 13 | ~1,5 min |
 
-Os testes das outras VNFs (policer, monitor e orquestração, passos 13–15) vão ser acrescentados quando as VNFs forem implementadas. O T12 e o T13 correm depois dos T01–T11 e desativam a sua VNF no fim, por isso a bateria completa corre sempre sem VNFs. O T10 assume que nenhuma VNF está ativa e o T09 adapta o critério do intruso ao estado da firewall.
+Os testes das outras VNFs (monitor e orquestração, passos 14–15) vão ser acrescentados quando as VNFs forem implementadas. O T12, o T13 e o T14 correm depois dos T01–T11 e desativam as suas VNFs no fim, por isso a bateria completa corre sempre sem VNFs. O T10 assume que nenhuma VNF está ativa e o T09 adapta o critério do intruso ao estado da firewall.
 
 ## Como reportar
 

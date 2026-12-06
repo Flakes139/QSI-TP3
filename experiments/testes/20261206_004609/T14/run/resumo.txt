@@ -1,0 +1,7 @@
+===== Resumo (20261206_004612, T14_cadeia) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   0.013 ms  perda 0/2344 (0.00 %)
+video  UDP    4.998 Mbit/s  jitter   3.749 ms  perda 0/15624 (0.00 %)
+bulk   TCP  enviado    4.89 Mbit/s  recebido    4.85 Mbit/s  retransmissões 35
+sonda ef   5211/udp (PC-VoIP)  RTT p50   0.355 ms  p95   0.607 ms  jitter   0.135 ms  perda 0/600 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50   0.327 ms  p95   0.642 ms  jitter   0.178 ms  perda 0/600 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  73.861 ms  p95  83.708 ms  jitter   3.637 ms  perda 9/600 (1.5 %)

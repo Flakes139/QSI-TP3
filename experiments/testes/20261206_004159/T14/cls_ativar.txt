@@ -1,0 +1,1 @@
+[OK] classificador ativo no R2-Classifier (motor bytes, PID 150); estatísticas em /tmp/qsi-cls/R2-Classifier.json

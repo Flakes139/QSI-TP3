@@ -63,6 +63,7 @@ import os
 import re
 import statistics
 import sys
+import textwrap
 import time
 
 # ------------------------------- Parâmetros ---------------------------------
@@ -440,19 +441,91 @@ def mediana_por_segundo(listas):
     return [(t + 0.5, statistics.median(acc[t])) for t in sorted(acc)]
 
 
-def _grelha(plt, n, largura=6.5, altura=4.2):
+def _reps(n):
+    return "1 repetição" if n == 1 else "%d repetições" % n
+
+
+def _grelha(plt, n, largura=6.5, altura=4.6):
     fig, axs = plt.subplots(1, n, figsize=(largura * n, altura), squeeze=False, sharey=True)
     return fig, axs[0]
 
 
+def _legenda_unica(axs):
+    """Entradas de legenda de todos os eixos, sem repetir rótulos (pela ordem em que aparecem)."""
+    hs, ls = [], []
+    for ax in axs:
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            if l and not l.startswith("_") and l not in ls:
+                hs.append(h)
+                ls.append(l)
+    return hs, ls
+
+
+def _cabecalho(fig, titulo, subtitulo=None, handles=None, labels=None):
+    """Título, subtítulo e legenda numa faixa própria no topo da figura.
+
+    O espaço da faixa é reservado em polegadas (não depende da altura da figura) e
+    os eixos ficam por baixo com tight_layout(rect=...), por isso o título nunca se
+    sobrepõe aos títulos dos eixos e a legenda nunca tapa os dados. Funciona com o
+    matplotlib 3.1 da VM (sem constrained_layout para o suptitle).
+    """
+    alt = fig.get_figheight()
+    y = 1 - 0.08 / alt
+    # fig.text e não fig.suptitle: o tight_layout das versões recentes também reserva espaço para o
+    # suptitle (o da 3.1 não), o que deixava uma faixa vazia; assim o resultado é igual nas duas
+    fig.text(0.5, y, titulo, ha="center", va="top", fontsize=12)
+    y -= 0.28 / alt
+    if subtitulo:
+        # quebra o subtítulo se não couber na largura (~15 caracteres de 9 pt por polegada)
+        linhas = textwrap.wrap(subtitulo, max(20, int(fig.get_figwidth() * 15))) or [""]
+        fig.text(0.5, y, "\n".join(linhas), ha="center", va="top", fontsize=9, color="0.35")
+        y -= (0.08 + 0.15 * len(linhas)) / alt
+    if handles:
+        # o maior número de colunas em que a legenda cabe na largura da figura (mede-a desenhada)
+        render = fig.canvas.get_renderer()
+        for ncol in range(min(len(handles), 7), 0, -1):
+            leg = fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, y), ncol=ncol,
+                             fontsize=8, frameon=False, handlelength=2.2, columnspacing=1.4, markerscale=4)
+            caixa = leg.get_window_extent(render)
+            if caixa.width <= 0.98 * fig.bbox.width or ncol == 1:
+                break
+            try:
+                leg.remove()
+            except (NotImplementedError, ValueError):    # matplotlib antigo
+                fig.legends.remove(leg)
+        y -= caixa.height / fig.dpi / alt + 0.04 / alt
+    fig.tight_layout(pad=0.6, rect=(0, 0, 1, y))
+
+
+def _escala_log_y(ax, todos, base_lim):
+    """Eixo y logarítmico se os valores variarem muito (ex.: EF ~1 ms vs. baseline ~100 ms)."""
+    pos = [v for v in todos if v is not None and v > 0]
+    if pos and max(pos) / min(pos) > 50:
+        ax.set_yscale("log")
+        ax.set_ylim(min(pos) * 0.7, max(max(pos), base_lim) * 1.5)
+        _numeros_simples(ax.yaxis)
+        return True
+    ax.set_ylim(0, max(max(pos) if pos else 0, base_lim) * 1.08)
+    return False
+
+
+def _linha_limite(ax, y, texto, cor="red"):
+    """Linha horizontal de requisito com o texto por cima, à esquerda (em vez de entrada na legenda)."""
+    ax.axhline(y, color=cor, ls="--", lw=1.2)
+    ax.annotate(texto, xy=(0.01, y), xycoords=("axes fraction", "data"), xytext=(0, 2),
+                textcoords="offset points", ha="left", va="bottom", fontsize=8, color=cor)
+
+
 def graf_debito_tempo(plt, exps, caminho):
     fig, axs = _grelha(plt, len(exps))
+    todos = []
     for ax, e in zip(axs, exps):
         nrep = len(e["reps"])
         for c in CLASSES:
             listas = [[(x["t_s"], x["debito_mbps"]) for x in r["series"].get(c, [])] for r in e["reps"]]
             if not any(listas):
                 continue
+            todos += [p[1] for l in listas for p in l if p[1] is not None]
             if nrep > 1:
                 for l in listas:
                     if l:
@@ -460,20 +533,26 @@ def graf_debito_tempo(plt, exps, caminho):
             m = media_por_segundo(listas)
             ax.plot([p[0] for p in m], [p[1] for p in m], color=COR[c], lw=1.8, label=ROTULO[c])
         ax.axhline(GARGALO_MBPS, color="0.4", ls="--", lw=1, label="gargalo %g Mbit/s" % GARGALO_MBPS)
-        ax.set_title("%s (%d repetição(ões))" % (e["etiqueta"], nrep))
+        if len(exps) > 1:
+            ax.set_title("%s (%s)" % (e["etiqueta"], _reps(nrep)), fontsize=10)
         ax.set_xlabel("tempo desde o início da repetição (s)")
         ax.grid(alpha=0.3)
     axs[0].set_ylabel("débito enviado por intervalo de 1 s (Mbit/s)")
-    axs[0].set_ylim(bottom=0)
-    axs[0].legend(loc="best", fontsize=8)
-    fig.suptitle("Débito por classe ao longo do tempo (iperf3, lado do cliente)")
-    fig.tight_layout()
+    axs[0].set_ylim(0, max(todos + [GARGALO_MBPS]) * 1.08)
+    varias = any(len(e["reps"]) > 1 for e in exps)
+    finas = "linhas finas = cada repetição, grossa = média" if varias else None
+    if len(exps) > 1:
+        sub = finas
+    else:
+        sub = "; ".join(x for x in ["%s (%s)" % (exps[0]["etiqueta"], _reps(len(exps[0]["reps"]))), finas] if x)
+    _cabecalho(fig, "Débito por classe ao longo do tempo (iperf3, lado do cliente)", sub, *_legenda_unica(axs))
     fig.savefig(caminho, dpi=DPI)
     plt.close(fig)
 
 
 def graf_rtt_tempo(plt, exps, caminho):
     fig, axs = _grelha(plt, len(exps))
+    todos = []
     for ax, e in zip(axs, exps):
         nrep = len(e["reps"])
         for s in SONDAS:
@@ -483,23 +562,27 @@ def graf_rtt_tempo(plt, exps, caminho):
             if nrep == 1:
                 pts = [p for p in listas[0] if p[1] is not None]
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], ".", ms=2, color=COR[s], label=ROTULO[s])
+                todos += [p[1] for p in pts]
             else:
                 m = mediana_por_segundo(listas)
-                ax.plot([p[0] for p in m], [p[1] for p in m], color=COR[s], lw=1.5,
-                        label="%s (mediana/s)" % ROTULO[s])
+                ax.plot([p[0] for p in m], [p[1] for p in m], color=COR[s], lw=1.5, label=ROTULO[s])
+                todos += [p[1] for p in m]
             perdas = [t for l in listas for t, v in l if v is None]
             if perdas:
                 ax.plot(perdas, [0.02] * len(perdas), "|", color=COR[s], ms=8, alpha=0.6,
                         transform=ax.get_xaxis_transform())
         ax.axhline(LIM_RTT_MS, color="0.3", ls="--", lw=1, label="limite %g ms" % LIM_RTT_MS)
-        ax.set_title("%s (%d repetição(ões))" % (e["etiqueta"], nrep))
+        if len(exps) > 1:
+            ax.set_title("%s (%s)" % (e["etiqueta"], _reps(nrep)), fontsize=10)
         ax.set_xlabel("tempo desde o início da repetição (s)")
-        ax.grid(alpha=0.3)
-    axs[0].set_ylabel("RTT (ms); | em baixo = pacote perdido")
-    axs[0].set_ylim(bottom=0)
-    axs[0].legend(loc="best", fontsize=8, markerscale=4)
-    fig.suptitle("RTT das sondas por classe ao longo do tempo")
-    fig.tight_layout()
+        ax.grid(alpha=0.3, which="both")
+    log = _escala_log_y(axs[0], todos, LIM_RTT_MS)        # sharey: vale para todos os eixos
+    axs[0].set_ylabel("RTT (ms%s); | em baixo = pacote perdido" % (", escala log" if log else ""))
+    modos = {len(e["reps"]) > 1 for e in exps}
+    nota = "; ".join(t for v, t in [(True, "várias repetições: linha = mediana por segundo"),
+                                    (False, "uma repetição: um ponto por pacote")] if v in modos)
+    sub = nota if len(exps) > 1 else "%s (%s); %s" % (exps[0]["etiqueta"], _reps(len(exps[0]["reps"])), nota)
+    _cabecalho(fig, "RTT das sondas por classe ao longo do tempo", sub, *_legenda_unica(axs))
     fig.savefig(caminho, dpi=DPI)
     plt.close(fig)
 
@@ -515,38 +598,49 @@ def _escala_log(ax, todos):
     pos = [v for v in todos if v > 0]
     if pos and max(pos) / min(pos) > 20:
         ax.set_xscale("log")
+        _numeros_simples(ax.xaxis)
+
+
+def _numeros_simples(eixo):
+    """Escala log com marcas 1, 10, 100 (em vez de 10^0, 4x10^1, ...)."""
+    from matplotlib import ticker
+    eixo.set_major_locator(ticker.LogLocator(subs=(1.0, 2.0, 5.0)))
+    eixo.set_major_formatter(ticker.FuncFormatter(lambda v, _: "%g" % v))
+    eixo.set_minor_formatter(ticker.NullFormatter())
 
 
 def graf_rtt_cdf(plt, exps, caminho):
     if len(exps) == 1:
         e = exps[0]
-        fig, ax = plt.subplots(figsize=(7, 4.5))
+        fig, ax = plt.subplots(figsize=(7, 4.9))
         todos = []
         for s in SONDAS:
             v = [x for r in e["reps"] for _, _, x in r["rtt"].get(s, []) if x is not None]
             todos += v
             _cdf(ax, v, color=COR[s], lw=1.6, label="%s (n=%d)" % (ROTULO[s], len(v)))
-        ax.set_title("CDF do RTT por sonda — %s" % e["etiqueta"])
         axs = [ax]
+        sub = "%s (%s)" % (e["etiqueta"], _reps(len(e["reps"])))
     else:
-        fig, axs = plt.subplots(1, len(SONDAS), figsize=(5.5 * len(SONDAS), 4.2), squeeze=False, sharey=True)
+        fig, axs = plt.subplots(1, len(SONDAS), figsize=(5.5 * len(SONDAS), 4.6), squeeze=False, sharey=True)
         axs = axs[0]
         todos = []
         for ax, s in zip(axs, SONDAS):
             for i, e in enumerate(exps):
                 v = [x for r in e["reps"] for _, _, x in r["rtt"].get(s, []) if x is not None]
                 todos += v
-                _cdf(ax, v, lw=1.6, color="C%d" % i, label="%s (n=%d)" % (e["etiqueta"], len(v)))
-            ax.set_title(ROTULO[s])
-        fig.suptitle("CDF do RTT por sonda: comparação")
+                # n no título do eixo não cabe para várias experiências: vai no rótulo da legenda comum
+                _cdf(ax, v, lw=1.6, color="C%d" % i, label=e["etiqueta"])
+            ax.set_title(ROTULO[s], fontsize=10)
+        sub = "; ".join("%s: %s" % (e["etiqueta"], _reps(len(e["reps"]))) for e in exps)
     for ax in axs:
         ax.axvline(LIM_RTT_MS, color="0.3", ls="--", lw=1, label="limite %g ms" % LIM_RTT_MS)
         _escala_log(ax, todos)
         ax.set_xlabel("RTT (ms)")
+        ax.set_ylim(0, 1.03)
         ax.grid(alpha=0.3, which="both")
-        ax.legend(loc="lower right", fontsize=8)
     axs[0].set_ylabel("fração de pacotes recebidos")
-    fig.tight_layout()
+    _cabecalho(fig, "CDF do RTT por sonda" + ("" if len(exps) == 1 else ": comparação"), sub,
+               *_legenda_unica(axs))
     fig.savefig(caminho, dpi=DPI)
     plt.close(fig)
 
@@ -554,16 +648,18 @@ def graf_rtt_cdf(plt, exps, caminho):
 def graf_perda_jitter(plt, exps, caminho):
     paineis = [
         ("Perda (%)", "perda_pct", ["voip", "video", "ef", "af41", "be"], LIM_PERDA_PCT, "limite perda %g %%"),
-        ("Jitter (ms)", "jitter_ms", ["voip", "video", "ef", "af41", "be"], LIM_JITTER_MS, "limite jitter VoIP %g ms"),
+        ("Jitter (ms)", "jitter_ms", ["voip", "video", "ef", "af41", "be"], LIM_JITTER_MS,
+         "limite jitter VoIP %g ms"),
         ("RTT p95 (ms)", "rtt_p95_ms", ["ef", "af41", "be"], LIM_RTT_MS, "limite RTT %g ms"),
     ]
     ags = [agregado(e) for e in exps]
-    fig, axs = plt.subplots(1, len(paineis), figsize=(5.5 * len(paineis), 4.5), squeeze=False)
+    fig, axs = plt.subplots(1, len(paineis), figsize=(5.5 * len(paineis), 4.6), squeeze=False)
     axs = axs[0]
     n = len(exps)
     larg = 0.8 / n
     for ax, (titulo, met, grupos, lim, rot_lim) in zip(axs, paineis):
         grupos = [g for g in grupos if any((g, met) in a for a in ags)]
+        topo = lim
         for i, (e, a) in enumerate(zip(exps, ags)):
             xs, ys, es, cores = [], [], [], []
             for j, g in enumerate(grupos):
@@ -574,18 +670,24 @@ def graf_perda_jitter(plt, exps, caminho):
                     es.append(v["desvio"] or 0.0)
                     # uma experiência: cor da classe; comparação: cor da experiência
                     cores.append(COR[g] if n == 1 else "C%d" % i)
+                    topo = max(topo, v["media"] + (v["desvio"] or 0.0))
             if xs:
                 ax.bar(xs, ys, width=larg, yerr=es, capsize=3, color=cores, edgecolor="black", lw=0.5,
                        label=e["etiqueta"] if n > 1 else None)
-        ax.axhline(lim, color="red", ls="--", lw=1.2, label=rot_lim % lim)
+        _linha_limite(ax, lim, rot_lim % lim)
+        ax.set_ylim(0, topo * 1.15)
         ax.set_xticks(range(len(grupos)))
         ax.set_xticklabels([ROTULO[g] for g in grupos], rotation=20, ha="right", fontsize=8)
-        ax.set_title(titulo)
+        ax.set_title(titulo, fontsize=10)
         ax.grid(axis="y", alpha=0.3)
-        ax.legend(fontsize=8, loc="best")
-    fig.suptitle("Requisitos de QoS: média ± desvio entre repetições"
-                 + ("" if n == 1 else " — " + " vs ".join(e["etiqueta"] for e in exps)))
-    fig.tight_layout()
+    if n == 1:
+        sub = "%s (%s); barras de erro = desvio-padrão" % (exps[0]["etiqueta"], _reps(len(exps[0]["reps"])))
+        hl = ([], [])
+    else:
+        sub = "barras de erro = desvio-padrão entre repetições"
+        hl = _legenda_unica(axs)
+    _cabecalho(fig, "Requisitos de QoS: média ± desvio entre repetições"
+               + ("" if n == 1 else " (" + " vs ".join(e["etiqueta"] for e in exps) + ")"), sub, *hl)
     fig.savefig(caminho, dpi=DPI)
     plt.close(fig)
 

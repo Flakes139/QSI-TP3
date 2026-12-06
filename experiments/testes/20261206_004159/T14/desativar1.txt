@@ -1,0 +1,3 @@
+[OK] policer/escalonador removido do R3-Policer eth1
+tc qdisc show dev eth1 (R3-Policer):
+  qdisc noqueue 0: root refcnt 2 

@@ -8,14 +8,20 @@
 #     eval "$(python3 testes/util.py iperf voip.json VOIP_)"
 #
 # Subcomandos (o último argumento opcional é um prefixo dos nomes):
-#   iperf FICH [P]    JSON do iperf3 -J: P{ERRO,PROTO,DEBITO,ENVIADO,JITTER,PERDA,RETRANS,INTERVALOS}
-#                     (DEBITO = Mbit/s recebidos; ENVIADO = Mbit/s enviados)
+#   iperf FICH [P]    JSON do iperf3 -J: P{ERRO,PROTO,DEBITO,ENVIADO,RECEBIDO,JITTER,PERDA,RETRANS,INTERVALOS}
+#                     (DEBITO = Mbit/s recebidos; ENVIADO = Mbit/s enviados; no UDP do
+#                     iperf3 3.7 o "sum" é o do emissor, por isso RECEBIDO = ENVIADO x
+#                     (1 - PERDA/100) quando não há sum_received; no TCP = DEBITO)
 #   sonda FICH [P]    JSON do rtt_probe.py: P{ENVIADOS,RECEBIDOS,PERDA,P50,P95,JITTER}
 #   linhas CSV [P]    P{LINHAS} = linhas de dados (sem o cabeçalho)
 #   tbf FICH [P]      saída de bottleneck.sh --show: P{TBF_PKT,TBF_DROP}
 #   intruso FICH [P]  intruso.txt: P{PASSARAM,BLOQUEADAS}
 #   dscp FICH SERV DSCP [P]  captura do verificar_dscp.py, serviço SERV (ex. udp/5201)
 #                     com DSCP esperado (ex. EF): P{PACOTES,CERTOS,ERRADOS,MARCAS,ECN}
+#   tc_classe FICH CLASSID [P]  `tc -s class show`: classe htb CLASSID (ex. 1:10):
+#                     P{PACOTES,BYTES,DESCARTES,OVERLIMITS}
+#   tc_police FICH [P] `tc -s filter show`: estatísticas da 1.ª ação police:
+#                     P{PACOTES,BYTES,DESCARTES,OVERLIMITS,TAXA}
 #   classificador FICH [P]  estatísticas do classifier.py: P{ESTADO,MOTOR,TOTAL,EF,AF41,BE,
 #                     REMARCADOS,ERROS,MEDIA_US,P95_US,MAX_US}
 #   razao V1 V2 ...   RAZAO = max/min dos valores (vazio se algum faltar ou for <= 0)
@@ -41,7 +47,7 @@ def _campo(end, chave, fontes):
 
 
 def iperf(caminho):
-    r = {"ERRO": "", "PROTO": "", "DEBITO": None, "ENVIADO": None, "JITTER": None,
+    r = {"ERRO": "", "PROTO": "", "DEBITO": None, "ENVIADO": None, "RECEBIDO": None, "JITTER": None,
          "PERDA": None, "RETRANS": None, "INTERVALOS": 0}
     try:
         with open(caminho, encoding="utf-8") as fh:
@@ -65,6 +71,48 @@ def iperf(caminho):
         r["PERDA"] = _campo(end, "lost_percent", ["sum_received", "sum"])
     r["DEBITO"] = None if _num(rx) is None else rx / 1e6
     r["ENVIADO"] = None if _num(tx) is None else tx / 1e6
+    if r["PROTO"] == "TCP" or "sum_received" in end:
+        r["RECEBIDO"] = r["DEBITO"]
+    elif r["ENVIADO"] is not None and _num(r["PERDA"]) is not None:
+        r["RECEBIDO"] = r["ENVIADO"] * (1 - r["PERDA"] / 100.0)
+    return r
+
+
+def _ler(caminho):
+    try:
+        with open(caminho, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+# "pkt" nas qdiscs/classes, "pkts" nas ações (ex.: police em `tc -s filter show`)
+_SENT = r"Sent (\d+) bytes (\d+) pkts? \(dropped (\d+), overlimits (\d+)"
+
+
+def tc_classe(caminho, classid):
+    """Contadores de uma classe htb na saída de `tc -s class show`."""
+    m = re.search(r"^class htb " + re.escape(classid) + r" [^\n]*\n\s*" + _SENT, _ler(caminho), re.M)
+    if not m:
+        return {"PACOTES": None, "BYTES": None, "DESCARTES": None, "OVERLIMITS": None}
+    return {"PACOTES": int(m.group(2)), "BYTES": int(m.group(1)), "DESCARTES": int(m.group(3)),
+            "OVERLIMITS": int(m.group(4))}
+
+
+def tc_police(caminho):
+    """Estatísticas da 1.ª ação police na saída de `tc -s filter show`."""
+    txt = _ler(caminho)
+    i = txt.find("police")
+    r = {"PACOTES": None, "BYTES": None, "DESCARTES": None, "OVERLIMITS": None, "TAXA": ""}
+    if i < 0:
+        return r
+    t = re.search(r"police \S+ rate (\S+)", txt[i:])
+    m = re.search(_SENT, txt[i:])
+    if t:
+        r["TAXA"] = t.group(1)
+    if m:
+        r.update(PACOTES=int(m.group(2)), BYTES=int(m.group(1)), DESCARTES=int(m.group(3)),
+                 OVERLIMITS=int(m.group(4)))
     return r
 
 
@@ -187,9 +235,14 @@ def main(a):
             print("uso: util.py dscp FICH SERVICO DSCP_ESPERADO [PREFIXO]", file=sys.stderr)
             return 2
         r, pref = dscp(a[1], a[2], a[3]), (a[4] if len(a) > 4 else "")
+    elif cmd == "tc_classe":
+        if len(a) < 3:
+            print("uso: util.py tc_classe FICH CLASSID [PREFIXO]", file=sys.stderr)
+            return 2
+        r, pref = tc_classe(a[1], a[2]), (a[3] if len(a) > 3 else "")
     else:
         f = {"iperf": iperf, "sonda": sonda, "linhas": linhas, "tbf": tbf, "intruso": intruso,
-             "classificador": classificador}.get(cmd)
+             "classificador": classificador, "tc_police": tc_police}.get(cmd)
         if f is None:
             print("subcomando desconhecido: %s" % cmd, file=sys.stderr)
             return 2

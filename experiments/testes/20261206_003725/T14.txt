@@ -1,0 +1,9 @@
+===== T14 — VNF Policiamento + Escalonamento no R3-Policer =====
+Data:        2026-12-06 00:37:25
+Repositório: /home/core/qsi (commit 8ca1dce)
+Resultados:  /home/core/qsi/experiments/testes/20261206_003725/T14
+Sessão:      /tmp/pycore.34225
+[ERRO]  falta a NetfilterQueue na VM, o classificador do R2 não arranca (ver README: sudo pip3 install NetfilterQueue)
+
+RESULTADO T14: ERRO DE AMBIENTE (falta a NetfilterQueue na VM, o classificador do R2 não arranca (ver README: sudo pip3 install NetfilterQueue))
+Output: /home/core/qsi/experiments/testes/20261206_003725/T14.txt

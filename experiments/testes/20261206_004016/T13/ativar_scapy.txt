@@ -1,0 +1,1 @@
+[OK] classificador ativo no R2-Classifier (motor scapy, PID 111); estatísticas em /tmp/qsi-cls/R2-Classifier.json

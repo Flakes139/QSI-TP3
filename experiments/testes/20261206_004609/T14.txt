@@ -1,0 +1,86 @@
+===== T14 — VNF Policiamento + Escalonamento no R3-Policer =====
+Data:        2026-12-06 00:46:09
+Repositório: /home/core/qsi (commit 8ca1dce)
+Resultados:  /home/core/qsi/experiments/testes/20261206_004609/T14
+Sessão:      /tmp/pycore.34225
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 0) Estado inicial (sem policer) (00:46:11)
+[INFO]  R3-Policer eth1 sem policer: qdisc noqueue 0: root refcnt 2 
+
+--- 1) ativar 2 vezes (idempotente) (00:46:11)
+  [OK] policer/escalonador ativo no R3-Policer eth1: htb 9500kbit; EF 1mbit prio 0; AF41 police 5300kbit burst 30k; BE 3200kbit (pfifo)
+[OK]    1.º ativar com código 0 (foi 0)
+[OK]    2.º ativar com código 0 (foi 0)
+[OK]    estrutura (qdiscs, classes, filtros) igual depois do 1.º e do 2.º ativar
+[OK]    htb 1: na raiz da eth1
+[OK]    classes htb = 4 (aceite: 4 a 4)
+[OK]    filtros u32 com flowid = 3 (aceite: 3 a 3)
+[OK]    filtros dsfield EF (0xb8/0xfc), AF41 (0x88/0xfc) e CS6 (0xc0/0xc0) = 3 (aceite: 3 a 3)
+[OK]    ações police = 1 (aceite: 1 a 1)
+[OK]    folhas pfifo (EF, AF41, BE) = 3 (aceite: 3 a 3)
+[OK]    estado com código 0 (ativo) (foi 0)
+
+--- 2) Cadeia R1 + R2 + R3 com as 3 classes (run.sh -t 30) (00:46:11)
+[INFO]  firewall do R1 ativa
+[INFO]  classificador do R2 ativo
+  ===== Resumo (20261206_004612, T14_cadeia) — tbf do gargalo: OK =====
+  voip   UDP    0.100 Mbit/s  jitter   0.013 ms  perda 0/2344 (0.00 %)
+  video  UDP    4.998 Mbit/s  jitter   3.749 ms  perda 0/15624 (0.00 %)
+  bulk   TCP  enviado    4.89 Mbit/s  recebido    4.85 Mbit/s  retransmissões 35
+  sonda ef   5211/udp (PC-VoIP)  RTT p50   0.355 ms  p95   0.607 ms  jitter   0.135 ms  perda 0/600 (0.0 %)
+  sonda af41 5212/udp (PC-Video)  RTT p50   0.327 ms  p95   0.642 ms  jitter   0.178 ms  perda 0/600 (0.0 %)
+  sonda be   5213/udp (PC-Bulk)  RTT p50  73.861 ms  p95  83.708 ms  jitter   3.637 ms  perda 9/600 (1.5 %)
+  
+  Resultados completos em /home/core/qsi/experiments/testes/20261206_004609/T14/run
+[OK]    run.sh com código 0 (foi 0)
+[OK]    sonda EF: RTT p50 (ms) = 0.3550 (aceite: <= 5)
+[OK]    sonda EF: RTT p95 (ms) = 0.6070 (aceite: <= 20)
+[OK]    sonda EF: perda (%) = 0.0000 (aceite: <= 1.0)
+[OK]    sonda BE p50 / sonda EF p50 (BE 73.8610 ms, EF 0.3550 ms) = 208.1 (aceite: >= 5)
+[INFO]  sonda AF41: RTT p50 0.3270 ms, p95 0.6420 ms, perda 0.0000 %
+[OK]    VoIP: perda (%) = 0 (aceite: <= 1.0)
+[OK]    vídeo: débito recebido (Mbit/s) = 4.9985 (aceite: 4.6 a 5.2)
+[OK]    vídeo: perda (%) = 0 (aceite: <= 1.0)
+[OK]    bulk: débito recebido (Mbit/s) = 4.8471 (aceite: >= 2)
+[OK]    classe EF (1:10): pacotes durante o run = 2965 (aceite: >= 1000)
+[INFO]  classe EF (1:10): descartes na fila durante o run: 0
+[OK]    classe AF41 (1:20): pacotes durante o run = 16225 (aceite: >= 5000)
+[INFO]  classe AF41 (1:20): descartes na fila durante o run: 0
+[OK]    classe BE (1:30): pacotes durante o run = 16217 (aceite: >= 1000)
+[INFO]  classe BE (1:30): descartes na fila durante o run: 46
+[INFO]  police AF41 dentro do contrato: 0 descartado(s) de 16225 pacote(s)
+[INFO]  tbf do R4: 0 descarte(s) durante o run (baseline: ~188 por repetição de 60 s; com o R3 a 9,5 Mbit/s espera-se ~0)
+  == Resumo por classe
+    mãe  1:1        35407 pacotes     43642347 bytes  descartados 0  overlimits 5923
+    EF   1:10        2965 pacotes       538774 bytes  descartados 0  overlimits 0
+    AF41 1:20       16225 pacotes     19468654 bytes  descartados 0  overlimits 92
+    BE   1:30       16217 pacotes     23634919 bytes  descartados 46  overlimits 7304
+  ESTADO: ativo
+
+--- 3) Policer: vídeo a 7M (acima do contrato de 5 Mbit/s) (00:46:52)
+[OK]    video.sh -b 7M com código 0 (foi 0)
+[INFO]  vídeo enviado 7.0002 Mbit/s, perda 26.5222 %, police 5300Kbit
+[OK]    police: pacotes descartados (dropped) = 1934 (aceite: >= 100)
+[OK]    police: overlimits = 1934 (aceite: >= 1)
+[OK]    vídeo: débito recebido com o police (Mbit/s) = 5.1436 (aceite: 4.5 a 5.5)
+
+--- 4) desativar (2 vezes) e reposição (00:47:02)
+  [OK] policer/escalonador removido do R3-Policer eth1
+  tc qdisc show dev eth1 (R3-Policer):
+    qdisc noqueue 0: root refcnt 2 
+[OK]    1.º desativar com código 0 (foi 0)
+[OK]    2.º desativar com código 0 (foi 0)
+[OK]    R3-Policer eth1 volta a noqueue (qdisc noqueue 0: root refcnt 2 )
+[OK]    sem htb na eth1
+[OK]    estado com código 3 (inativo) (foi 3)
+
+--- Limpeza
+  bash '/home/core/qsi/vnfs/policer/policer.sh' desativar --sessao '/tmp/pycore.34225'
+  bash '/home/core/qsi/vnfs/firewall/firewall.sh' desativar --sessao '/tmp/pycore.34225'
+  bash '/home/core/qsi/vnfs/classifier/classifier.sh' desativar --sessao '/tmp/pycore.34225'
+
+RESULTADO T14: PASSOU
+Output: /home/core/qsi/experiments/testes/20261206_004609/T14.txt

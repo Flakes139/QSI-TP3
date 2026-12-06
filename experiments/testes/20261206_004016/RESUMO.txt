@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261206_004016) =====
+Repositório: /home/core/qsi (commit 8ca1dce)
+Sessão:      /tmp/pycore.34225
+Duração:     83 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T13_classifier           PASSOU                83s
+
+RESULTADO T13: PASSOU
+Total: 1 passaram, 0 falharam, 0 com erro de ambiente

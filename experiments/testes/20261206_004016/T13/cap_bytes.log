@@ -1,0 +1,10 @@
+captura pronta em eth0 (20 s)
+icmp             5 pacotes  DSCP {'BE': 5}  ECN {'0': 5}
+tcp/5201        16 pacotes  DSCP {'BE': 16}  ECN {'0': 16}
+tcp/5202        16 pacotes  DSCP {'BE': 16}  ECN {'0': 16}
+tcp/5203      5140 pacotes  DSCP {'BE': 5140}  ECN {'0': 5140}
+udp/5201       470 pacotes  DSCP {'EF': 470}  ECN {'0': 470}
+udp/5202      3126 pacotes  DSCP {'AF41': 3126}  ECN {'0': 3126}
+udp/5211       120 pacotes  DSCP {'EF': 120}  ECN {'0': 120}
+udp/5212       120 pacotes  DSCP {'AF41': 120}  ECN {'0': 120}
+udp/5213       120 pacotes  DSCP {'BE': 120}  ECN {'0': 120}

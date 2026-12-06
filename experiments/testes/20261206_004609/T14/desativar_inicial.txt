@@ -1,0 +1,3 @@
+[OK] não havia htb na raiz do R3-Policer eth1 (nada a remover)
+tc qdisc show dev eth1 (R3-Policer):
+  qdisc noqueue 0: root refcnt 2 

@@ -1,0 +1,4 @@
+cenario,motor,ef_p50_ms,ef_p95_ms,ef_jitter_ms,voip_perda_pct,video_perda_pct,bulk_mbps,pacotes,tempo_media_us,tempo_p95_us
+sem_vnf,-,0.3410,0.5740,0.0950,0,0,9.4938,,,
+bytes,bytes,0.3380,0.4640,0.0580,0,0,9.5044,9133,47.4000,100.9000
+scapy,scapy,0.6970,1.9070,0.4760,0,0,9.5078,9140,326.0000,572.8000

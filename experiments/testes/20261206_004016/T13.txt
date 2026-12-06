@@ -1,0 +1,130 @@
+===== T13 — VNF Classificação no R2-Classifier =====
+Data:        2026-12-06 00:40:16
+Repositório: /home/core/qsi (commit 8ca1dce)
+Resultados:  /home/core/qsi/experiments/testes/20261206_004016/T13
+Sessão:      /tmp/pycore.34225
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 0) Sem classificador: tudo chega como BE (00:40:18)
+[OK]    sem_vnf: voip com código 0 (foi 0)
+[OK]    sem_vnf: video com código 0 (foi 0)
+[OK]    sem_vnf: ef com código 0 (foi 0)
+[OK]    sem_vnf: af41 com código 0 (foi 0)
+[OK]    sem_vnf: be com código 0 (foi 0)
+[OK]    sem_vnf: ping com código 0 (foi 0)
+[OK]    sem_vnf: bulk com código 0 (foi 0)
+[OK]    cap_sem_vnf: udp/5213 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_sem_vnf: udp/5213 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: udp/5212 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_sem_vnf: udp/5212 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: udp/5211 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_sem_vnf: udp/5211 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: udp/5201 pacotes no R3 = 470 (aceite: >= 1)
+[OK]    cap_sem_vnf: udp/5201 com DSCP diferente de BE (marcas: BE:470) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: udp/5202 pacotes no R3 = 3126 (aceite: >= 1)
+[OK]    cap_sem_vnf: udp/5202 com DSCP diferente de BE (marcas: BE:3126) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: tcp/5203 pacotes no R3 = 5142 (aceite: >= 1)
+[OK]    cap_sem_vnf: tcp/5203 com DSCP diferente de BE (marcas: BE:5142) = 0 (aceite: 0 a 0)
+[OK]    cap_sem_vnf: icmp pacotes no R3 = 5 (aceite: >= 1)
+[OK]    cap_sem_vnf: icmp com DSCP diferente de BE (marcas: BE:5) = 0 (aceite: 0 a 0)
+[OK]    sem_vnf: perda VoIP (%) = 0 (aceite: <= 1.0)
+[OK]    sem_vnf: perda vídeo (%) = 0 (aceite: <= 1.0)
+[OK]    sem_vnf: débito bulk (Mbit/s) = 9.4938 (aceite: >= 5)
+[OK]    sem_vnf: perda sonda EF (%) = 0.0000 (aceite: <= 1.0)
+[INFO]  sem_vnf: sonda EF p50 0.3410 ms, p95 0.5740 ms; tempo no Python por pacote: média - µs, p95 - µs
+
+--- 1) Classificador com o motor bytes (00:40:39)
+  [OK] classificador ativo no R2-Classifier (motor bytes, PID 78); estatísticas em /tmp/qsi-cls/R2-Classifier.json
+[OK]    ativar com código 0 (foi 0)
+[OK]    regra NFQUEUE --queue-bypass na mangle do R2
+[OK]    estado com código 0 (foi 0)
+[OK]    bytes: voip com código 0 (foi 0)
+[OK]    bytes: video com código 0 (foi 0)
+[OK]    bytes: ef com código 0 (foi 0)
+[OK]    bytes: af41 com código 0 (foi 0)
+[OK]    bytes: be com código 0 (foi 0)
+[OK]    bytes: ping com código 0 (foi 0)
+[OK]    bytes: bulk com código 0 (foi 0)
+[OK]    cap_bytes: udp/5213 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_bytes: udp/5213 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: udp/5212 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_bytes: udp/5212 com DSCP diferente de AF41 (marcas: AF41:120) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: udp/5211 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_bytes: udp/5211 com DSCP diferente de EF (marcas: EF:120) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: udp/5201 pacotes no R3 = 470 (aceite: >= 1)
+[OK]    cap_bytes: udp/5201 com DSCP diferente de EF (marcas: EF:470) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: udp/5202 pacotes no R3 = 3126 (aceite: >= 1)
+[OK]    cap_bytes: udp/5202 com DSCP diferente de AF41 (marcas: AF41:3126) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: tcp/5203 pacotes no R3 = 5140 (aceite: >= 1)
+[OK]    cap_bytes: tcp/5203 com DSCP diferente de BE (marcas: BE:5140) = 0 (aceite: 0 a 0)
+[OK]    cap_bytes: icmp pacotes no R3 = 5 (aceite: >= 1)
+[OK]    cap_bytes: icmp com DSCP diferente de BE (marcas: BE:5) = 0 (aceite: 0 a 0)
+[OK]    bytes: perda VoIP (%) = 0 (aceite: <= 1.0)
+[OK]    bytes: perda vídeo (%) = 0 (aceite: <= 1.0)
+[OK]    bytes: débito bulk (Mbit/s) = 9.5044 (aceite: >= 5)
+[OK]    bytes: perda sonda EF (%) = 0.0000 (aceite: <= 1.0)
+[OK]    bytes: motor nas estatísticas é bytes (é 'bytes')
+[OK]    bytes: pacotes EF / AF41 / BE no classificador = 1 (aceite: 1 a 1)
+[OK]    bytes: erros no classificador = 0 (aceite: 0 a 0)
+[INFO]  bytes: sonda EF p50 0.3380 ms, p95 0.4640 ms; tempo no Python por pacote: média 47.4000 µs, p95 100.9000 µs
+
+--- 2) Pacotes pré-marcados: o R2 corrige a marca e mantém o ECN (00:41:01)
+[OK]    cap_premarcados: udp/5212 pacotes no R3 = 20 (aceite: >= 18)
+[OK]    cap_premarcados: udp/5212 com DSCP diferente de AF41 (marcas: AF41:20) = 0 (aceite: 0 a 0)
+[OK]    udp/5212 enviado com ECN 2 chega com ECN 2 (ECN: 2:20)
+[OK]    cap_premarcados: udp/5213 pacotes no R3 = 20 (aceite: >= 18)
+[OK]    cap_premarcados: udp/5213 com DSCP diferente de BE (marcas: BE:20) = 0 (aceite: 0 a 0)
+[OK]    cap_premarcados: udp/5211 pacotes no R3 = 20 (aceite: >= 18)
+[OK]    cap_premarcados: udp/5211 com DSCP diferente de EF (marcas: EF:20) = 0 (aceite: 0 a 0)
+
+--- 3) Classificador com o motor scapy (00:41:07)
+[OK]    ativar --motor scapy com código 0 (foi 0)
+[OK]    scapy: voip com código 0 (foi 0)
+[OK]    scapy: video com código 0 (foi 0)
+[OK]    scapy: ef com código 0 (foi 0)
+[OK]    scapy: af41 com código 0 (foi 0)
+[OK]    scapy: be com código 0 (foi 0)
+[OK]    scapy: ping com código 0 (foi 0)
+[OK]    scapy: bulk com código 0 (foi 0)
+[OK]    cap_scapy: udp/5213 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_scapy: udp/5213 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: udp/5212 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_scapy: udp/5212 com DSCP diferente de AF41 (marcas: AF41:120) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: udp/5211 pacotes no R3 = 120 (aceite: >= 1)
+[OK]    cap_scapy: udp/5211 com DSCP diferente de EF (marcas: EF:120) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: udp/5201 pacotes no R3 = 470 (aceite: >= 1)
+[OK]    cap_scapy: udp/5201 com DSCP diferente de EF (marcas: EF:470) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: udp/5202 pacotes no R3 = 3126 (aceite: >= 1)
+[OK]    cap_scapy: udp/5202 com DSCP diferente de AF41 (marcas: AF41:3126) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: tcp/5203 pacotes no R3 = 5145 (aceite: >= 1)
+[OK]    cap_scapy: tcp/5203 com DSCP diferente de BE (marcas: BE:5145) = 0 (aceite: 0 a 0)
+[OK]    cap_scapy: icmp pacotes no R3 = 5 (aceite: >= 1)
+[OK]    cap_scapy: icmp com DSCP diferente de BE (marcas: BE:5) = 0 (aceite: 0 a 0)
+[OK]    scapy: perda VoIP (%) = 0 (aceite: <= 1.0)
+[OK]    scapy: perda vídeo (%) = 0 (aceite: <= 1.0)
+[OK]    scapy: débito bulk (Mbit/s) = 9.5078 (aceite: >= 5)
+[OK]    scapy: perda sonda EF (%) = 0.0000 (aceite: <= 1.0)
+[OK]    scapy: motor nas estatísticas é scapy (é 'scapy')
+[OK]    scapy: pacotes EF / AF41 / BE no classificador = 1 (aceite: 1 a 1)
+[OK]    scapy: erros no classificador = 0 (aceite: 0 a 0)
+[INFO]  scapy: sonda EF p50 0.6970 ms, p95 1.9070 ms; tempo no Python por pacote: média 326.0000 µs, p95 572.8000 µs
+
+--- 4) Desativar: tudo volta ao inicial (00:41:30)
+[OK]    desativar com código 0 (foi 0)
+[OK]    tabela mangle do R2 igual à inicial
+[OK]    estado com código 3 (inativa) (foi 3)
+[OK]    cap_depois: udp/5211 pacotes no R3 = 120 (aceite: >= 10)
+[OK]    cap_depois: udp/5211 com DSCP diferente de BE (marcas: BE:120) = 0 (aceite: 0 a 0)
+[INFO]  comparação (base dos gráficos): /home/core/qsi/experiments/testes/20261206_004016/T13/comparacao.csv
+  cenario  motor  ef_p50_ms  ef_p95_ms  ef_jitter_ms  voip_perda_pct  video_perda_pct  bulk_mbps  pacotes  tempo_media_us  tempo_p95_us
+  sem_vnf  -      0.3410     0.5740     0.0950        0               0                9.4938
+  bytes    bytes  0.3380     0.4640     0.0580        0               0                9.5044     9133     47.4000         100.9000
+  scapy    scapy  0.6970     1.9070     0.4760        0               0                9.5078     9140     326.0000        572.8000
+
+--- Limpeza
+  bash '/home/core/qsi/vnfs/classifier/classifier.sh' desativar --sessao '/tmp/pycore.34225'
+
+RESULTADO T13: PASSOU
+Output: /home/core/qsi/experiments/testes/20261206_004016/T13.txt

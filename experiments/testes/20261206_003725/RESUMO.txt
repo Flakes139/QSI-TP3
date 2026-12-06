@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261206_003725) =====
+Repositório: /home/core/qsi (commit 8ca1dce)
+Sessão:      /tmp/pycore.34225
+Duração:     0 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T14_policer              ERRO DE AMBIENTE       0s
+
+RESULTADO T14: ERRO DE AMBIENTE (falta a NetfilterQueue na VM, o classificador do R2 não arranca (ver README: sudo pip3 install NetfilterQueue))
+Total: 0 passaram, 0 falharam, 1 com erro de ambiente

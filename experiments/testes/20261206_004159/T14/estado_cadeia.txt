@@ -1,0 +1,61 @@
+== tc -s qdisc show dev eth1 (R3-Policer)
+  qdisc htb 1: root refcnt 2 r2q 10 default 0x30 direct_packets_stat 0 direct_qlen 1000
+   Sent 43701188 bytes 35446 pkt (dropped 44, overlimits 13407 requeues 0) 
+   backlog 0b 0p requeues 0
+  qdisc pfifo 30: parent 1:30 limit 30p
+   Sent 23692518 bytes 16255 pkt (dropped 44, overlimits 0 requeues 0) 
+   backlog 0b 0p requeues 0
+  qdisc pfifo 10: parent 1:10 limit 20p
+   Sent 538774 bytes 2965 pkt (dropped 0, overlimits 0 requeues 0) 
+   backlog 0b 0p requeues 0
+  qdisc pfifo 20: parent 1:20 limit 40p
+   Sent 19469896 bytes 16226 pkt (dropped 0, overlimits 0 requeues 0) 
+   backlog 0b 0p requeues 0
+== tc -s class show dev eth1
+  class htb 1:1 root rate 9500Kbit ceil 9500Kbit burst 1598b cburst 1598b 
+   Sent 43701188 bytes 35446 pkt (dropped 0, overlimits 5958 requeues 0) 
+   backlog 0b 0p requeues 0
+   lended: 6078 borrowed: 0 giants: 0
+   tokens: 19967 ctokens: 19967
+  
+  class htb 1:10 parent 1:1 leaf 10: prio 0 rate 1Mbit ceil 9500Kbit burst 1600b cburst 1598b 
+   Sent 538774 bytes 2965 pkt (dropped 0, overlimits 0 requeues 0) 
+   backlog 0b 0p requeues 0
+   lended: 2965 borrowed: 0 giants: 0
+   tokens: 189750 ctokens: 19967
+  
+  class htb 1:20 parent 1:1 leaf 20: prio 1 rate 5300Kbit ceil 9500Kbit burst 1599b cburst 1598b 
+   Sent 19469896 bytes 16226 pkt (dropped 0, overlimits 123 requeues 0) 
+   backlog 0b 0p requeues 0
+   lended: 16199 borrowed: 27 giants: 0
+   tokens: -3247 ctokens: 4703
+  
+  class htb 1:30 parent 1:1 leaf 30: prio 2 rate 3200Kbit ceil 9500Kbit burst 1600b cburst 1598b 
+   Sent 23692518 bytes 16255 pkt (dropped 44, overlimits 7326 requeues 0) 
+   backlog 0b 0p requeues 0
+   lended: 10204 borrowed: 6051 giants: 0
+   tokens: 59921 ctokens: 20177
+  
+== tc -s filter show dev eth1
+  filter parent 1: protocol ip pref 1 u32 chain 0 
+  filter parent 1: protocol ip pref 1 u32 chain 0 fh 800: ht divisor 1 
+  filter parent 1: protocol ip pref 1 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:10 not_in_hw 
+    match 00c00000/00c00000 at 0
+  filter parent 1: protocol ip pref 2 u32 chain 0 
+  filter parent 1: protocol ip pref 2 u32 chain 0 fh 801: ht divisor 1 
+  filter parent 1: protocol ip pref 2 u32 chain 0 fh 801::800 order 2048 key ht 801 bkt 0 flowid 1:10 not_in_hw 
+    match 00b80000/00fc0000 at 0
+  filter parent 1: protocol ip pref 3 u32 chain 0 
+  filter parent 1: protocol ip pref 3 u32 chain 0 fh 802: ht divisor 1 
+  filter parent 1: protocol ip pref 3 u32 chain 0 fh 802::800 order 2048 key ht 802 bkt 0 flowid 1:20 not_in_hw 
+    match 00880000/00fc0000 at 0
+   police 0x1 rate 5300Kbit burst 30Kb mtu 2Kb action drop overhead 0b 
+  	ref 1 bind 1 installed 40 sec used 2 sec
+  
+   Sent 19469896 bytes 16226 pkts (dropped 0, overlimits 0) 
+== Resumo por classe
+  mãe  1:1        35446 pacotes     43701188 bytes  descartados 0  overlimits 5958
+  EF   1:10        2965 pacotes       538774 bytes  descartados 0  overlimits 0
+  AF41 1:20       16226 pacotes     19469896 bytes  descartados 0  overlimits 123
+  BE   1:30       16255 pacotes     23692518 bytes  descartados 44  overlimits 7326
+ESTADO: ativo

@@ -245,7 +245,7 @@ R3_QD="$(no "$NO_POL" tc qdisc show dev "$IF_POL" </dev/null 2>&1 || true)"
 { echo "== $NO_POL: tc qdisc show dev $IF_POL"; echo "$R3_QD"; echo; } >>"$OUT/vnfs.txt"
 R3_QOS="$(grep -E "$QDISC_QOS_RE" <<<"$R3_QD" || true)"
 if [ -n "$R3_QOS" ]; then
-  vnf_problema "$NO_POL $IF_POL: $(head -1 <<<"$R3_QOS" | awk '{print $2}') presente (policer/escalonador do passo 13?)"
+  vnf_problema "$NO_POL $IF_POL: $(head -1 <<<"$R3_QOS" | awk '{print $2}') presente (policer/escalonador do passo 13; desativar com vnfs/policer/desativar.sh)"
 else
   vnf_ok "$NO_POL $IF_POL: sem qdisc de QoS ($(head -1 <<<"$R3_QD" | awk '{print $2}'))"
 fi

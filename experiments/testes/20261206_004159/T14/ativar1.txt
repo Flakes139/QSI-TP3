@@ -1,0 +1,1 @@
+[OK] policer/escalonador ativo no R3-Policer eth1: htb 9500kbit; EF 1mbit prio 0; AF41 police 5300kbit burst 30k; BE 3200kbit (pfifo)

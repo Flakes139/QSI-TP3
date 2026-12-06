@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261206_004609) =====
+Repositório: /home/core/qsi (commit 8ca1dce)
+Sessão:      /tmp/pycore.34225
+Duração:     54 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T14_policer              PASSOU                54s
+
+RESULTADO T14: PASSOU
+Total: 1 passaram, 0 falharam, 0 com erro de ambiente

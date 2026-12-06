@@ -65,7 +65,10 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s): `experiments/baseline/20261206_001357/`, sondas EF/AF41/BE todas com RTT p50 ≈ 99 ms (sem diferenciação)
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
 - [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. testado na VM: T13 PASSOU (`experiments/testes/20261204_122139/`); sonda EF p95 0,66 ms sem VNF, 0,77 ms com bytes, 1,40 ms com scapy
-- [ ] Restantes VNFs da cadeia (policer, monitor) e orquestração (passos 13–15)
+- [x] VNF Policiamento + Escalonamento no R3 (`vnfs/policer/`, passo 13): `tc htb` a 9,5 Mbit/s na eth1 com classes EF (prioridade), AF41 (policer token bucket) e BE, filtros só por DSCP, ativar/desativar idempotentes, contadores por classe; teste T14 com a cadeia R1+R2+R3. testado na VM: T14 PASSOU (`experiments/testes/20261206_004609/`), sonda EF 0,36 ms contra ~99 ms na baseline
+- [x] Script `scripts/cadeia.sh` que liga/desliga R1 → R2 → R3 por ordem (adianta o passo 15). **Falta testar na VM**
+- [x] Gráficos do `analisar.py` sem sobreposição do título e com as legendas fora dos dados (PNG da baseline regenerados)
+- [ ] VNF de monitorização (R4) e orquestração completa (passos 14–15)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -85,6 +88,7 @@ scripts/
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
   baseline.sh              experiência baseline sem QoS (VM, via vcmd): tbf, VNFs inativas, N repetições do run.sh (passo 6)
   baseline_resumo.py       resumo agregado das repetições (média e desvio por classe e sonda, limites da proposta)
+  cadeia.sh                ativar | desativar | estado da cadeia R1 -> R2 -> R3 (via vcmd; adianta o passo 15)
 traffic/                   geração de tráfego e medição de RTT (passos 5 e 5a)
   run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + 3 sondas de RTT,
                            ping e intruso opcionais, resumo
@@ -105,13 +109,17 @@ vnfs/                      VNFs da cadeia (passos 11-15)
     classifier.py          o classificador: tabela CLASSES (destino -> rótulo EF/AF41/BE), motores bytes e scapy, estatísticas
     classifier.sh          ativar | desativar | estado (regra NFQUEUE na mangle do R2 e arranque do Python, via vcmd ou --local)
     verificar_dscp.py      capturar (conta DSCP/ECN por serviço no R3) e enviar (UDP já marcado, para testar a remarcação)
+  policer/                 VNF Policiamento + Escalonamento no R3-Policer (passo 13, tc htb + police)
+    policer.sh             estrutura tc e ações ativar | desativar | estado (VM via vcmd ou --local no R3)
+    ativar.sh, desativar.sh, estado.sh   atalhos para policer.sh <ação>
+    teste.sh               teste isolado (atalho para testes/T14_policer.sh)
 analysis/                  análise dos resultados (passo 8; corre fora do CORE)
   analisar.py              JSON do iperf3 + sondas -> CSV tidy e gráficos PNG; --comparar et=pasta ...
   tests/                   gerar_dados.py (dados fictícios com a estrutura real) e test_analisar.py (unittest)
 testes/                    bateria de testes no CORE (passo 8a; ver testes/README.md)
-  correr_todos.sh          corre T01..T13 (ou uma lista) e grava RESUMO.txt
-  T01_..T13_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
-                           baseline, análise, firewall (T12), classificador (T13)
+  correr_todos.sh          corre T01..T14 (ou uma lista) e grava RESUMO.txt
+  T01_..T14_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
+                           baseline, análise, firewall (T12), classificador (T13), policer + cadeia (T14)
   lib.sh, util.py          funções comuns e extração de métricas
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
@@ -133,7 +141,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `vnfs/policer/`, `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
+Pastas previstas, criadas à medida que os passos avançam: `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
 
 ## Como usar
 
@@ -318,14 +326,46 @@ sudo vcmd -c /tmp/pycore.<N>/R3-Policer -- python3 /home/core/qsi/vnfs/classifie
 
 Como a regra fica na mangle do R2, o `baseline.sh` deteta o classificador ativo e recusa correr. O classificador perde-se com o Stop da sessão. O porquê das escolhas está em [`docs/classifier_explicacao.md`](docs/classifier_explicacao.md).
 
+### VNF Policiamento + Escalonamento no R3 (passo 13)
+
+O R3 escalona e policia o tráfego na saída da eth1 (para o R4) e só lê o DSCP marcado pelo R2. A raiz é um `htb` a 9,5 Mbit/s, abaixo dos 10 Mbit/s do tbf do R4, por isso a fila forma-se no R3, onde há prioridades.
+
+| Classe | DSCP (filtro u32) | rate / ceil | prio | Fila | Extra |
+|---|---|---|---|---|---|
+| 1:10 EF | 46 (`dsfield 0xb8 0xfc`), mais CS6/CS7 do OSPF | 1 Mbit/s / 9,5 | 0 | pfifo 20 | servida primeiro |
+| 1:20 AF41 | 34 (`dsfield 0x88 0xfc`) | 5,3 Mbit/s / 9,5 | 1 | pfifo 40 | `police rate 5300kbit burst 30k drop` |
+| 1:30 BE | resto (omissão) | 3,2 Mbit/s / 9,5 | 2 | pfifo 30 | |
+
+O policer do vídeo está a 5300kbit e não a 5mbit porque o `tc` conta os cabeçalhos: 5 Mbit/s de dados do iperf3 ocupam ~5,18 Mbit/s no fio. O BE usa `pfifo` e não `fq_codel`, porque o fq_codel daria à sonda BE quase o mesmo RTT da EF e esconderia o efeito das prioridades. O porquê de cada valor está no cabeçalho de `vnfs/policer/policer.sh`. Num terminal da VM, fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/vnfs/policer/ativar.sh                    # ativar (idempotente; contadores a zero)
+sudo bash /home/core/qsi/vnfs/policer/estado.sh                    # tc -s qdisc/class/filter + resumo por classe; código 3 se inativo
+sudo bash /home/core/qsi/vnfs/policer/desativar.sh                 # a eth1 do R3 volta a noqueue
+sudo bash /home/core/qsi/vnfs/policer/ativar.sh --police 6mbit --burst 50k   # outro contrato para o vídeo
+sudo bash /home/core/qsi/vnfs/policer/teste.sh                     # teste isolado (= testes/T14_policer.sh)
+```
+
+No terminal do nó R3-Policer: `bash /home/core/qsi/vnfs/policer/policer.sh ativar --local`. Sem o classificador do R2, tudo chega ao R3 como BE e só a classe 1:30 conta pacotes. Para ligar a cadeia toda de uma vez (firewall, classificador e policer, por esta ordem) e medir:
+
+```bash
+sudo bash /home/core/qsi/scripts/cadeia.sh ativar                  # R1 -> R2 -> R3 (--motor scapy para o classificador)
+sudo bash /home/core/qsi/traffic/run.sh -t 30 --etiqueta cadeia    # sonda EF deve ficar em poucos ms, BE bem acima
+sudo bash /home/core/qsi/scripts/cadeia.sh estado                  # estado e contadores das 3 VNFs
+sudo bash /home/core/qsi/scripts/cadeia.sh desativar               # R3 -> R2 -> R1
+```
+
+O policer também se perde com o Stop da sessão, e o `baseline.sh` recusa correr com ele ativo.
+
 ### Testes no CORE
 
 Com a sessão em Start (~40 s), num terminal da VM fora dos nós:
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T13 (~10 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T14 (~12 min)
 sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
 sudo bash /home/core/qsi/testes/correr_todos.sh T13        # só o classificador do R2 (passo 12)
+sudo bash /home/core/qsi/testes/correr_todos.sh T14        # só o policer do R3, com a cadeia R1+R2+R3 (passo 13)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 ```
 
