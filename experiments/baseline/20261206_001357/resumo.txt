@@ -1,0 +1,30 @@
+===== Resumo agregado: 20261206_001357 (3 repetição(ões): r1, r2, r3) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100 0.100 0.100]
+VoIP               jitter ms                  2.397 ± 0.493     [2.214 2.955 2.022]
+VoIP               perda %                     0.02 ± 0.02      [0.04 0.00 0.02]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000 5.000 4.999]
+Vídeo              jitter ms                  2.453 ± 0.526     [2.763 2.750 1.846]
+Vídeo              perda %                     0.37 ± 0.04      [0.36 0.42 0.34]
+Bulk  (TCP, BE)    débito Mbit/s              4.998 ± 0.001     [4.997 4.998 4.997]
+Bulk               retransmissões                71 ± 3         [72 67 73]
+Sonda EF           RTT p50 ms                99.350 ± 1.380     [97.899 100.645 99.506]
+Sonda EF           RTT p95 ms               110.649 ± 0.145     [110.537 110.812 110.597]
+Sonda EF           jitter ms                  1.845 ± 0.031     [1.836 1.880 1.820]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+Sonda AF41         RTT p50 ms                99.268 ± 1.401     [97.885 100.687 99.231]
+Sonda AF41         RTT p95 ms               110.624 ± 0.112     [110.542 110.751 110.578]
+Sonda AF41         jitter ms                  1.828 ± 0.018     [1.837 1.839 1.807]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+Sonda BE           RTT p50 ms                99.362 ± 1.330     [97.959 100.605 99.522]
+Sonda BE           RTT p95 ms               110.636 ± 0.138     [110.506 110.781 110.621]
+Sonda BE           jitter ms                  1.772 ± 0.040     [1.732 1.812 1.773]
+Sonda BE           perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+tbf R4 eth1        pacotes descartados          188 ± 8         [185 197 181]
+* sem VNFs o R2 não marca DSCP: todo o tráfego é BE; as etiquetas indicam a classe que representa
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 2.397 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.021 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)       110.649 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.371 %  (limite 1 %): dentro do limite

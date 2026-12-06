@@ -62,7 +62,7 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Script de análise (`analysis/analisar.py`, passo 8): CSV tidy e gráficos por classe e sonda, com modo de comparação entre experiências, testado na VM sobre dados reais
 - [x] Bateria de testes no CORE (`testes/`, passo 8a): T01–T11 corridos na VM em 2026-12-02, 11/11 PASSOU (`experiments/testes/20261202_175352/RESUMO.txt`)
 - [x] Comportamento sem QoS observado (T08, 30 s): as sondas EF, AF41 e BE ficam todas com RTT p50 ~100 ms e p95 ~110 ms (fila do tbf cheia, sem diferenciação entre classes), contra ~0,4 ms sem carga
-- [ ] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s)
+- [x] Baseline completa sem QoS executada na VM (passo 7, 3 x 60 s): `experiments/baseline/20261206_001357/`, sondas EF/AF41/BE todas com RTT p50 ≈ 99 ms (sem diferenciação)
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
 - [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. testado na VM: T13 PASSOU (`experiments/testes/20261204_122139/`); sonda EF p95 0,66 ms sem VNF, 0,77 ms com bytes, 1,40 ms com scapy
 - [ ] Restantes VNFs da cadeia (policer, monitor) e orquestração (passos 13–15)

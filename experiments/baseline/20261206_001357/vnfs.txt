@@ -1,0 +1,15 @@
+== R1-Firewall: iptables -S (tabela filter)
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+
+== R2-Classifier: iptables -t mangle -S
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+
+== R3-Policer: tc qdisc show dev eth1
+qdisc noqueue 0: root refcnt 2 
+

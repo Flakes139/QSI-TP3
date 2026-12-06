@@ -1,0 +1,5 @@
+Modo VM — sessão: /tmp/pycore.35241 — nó: R4-Monitor eth1
+tc -s qdisc show dev eth1 (R4-Monitor):
+  qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+   Sent 83909562 bytes 68520 pkt (dropped 185, overlimits 131797 requeues 0) 
+   backlog 0b 0p requeues 0

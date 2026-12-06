@@ -1,0 +1,7 @@
+===== Resumo (20261206_001402, baseline_r1) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   2.214 ms  perda 2/4687 (0.04 %)
+video  UDP    5.000 Mbit/s  jitter   2.763 ms  perda 111/31250 (0.36 %)
+bulk   TCP  enviado    5.08 Mbit/s  recebido    5.00 Mbit/s  retransmissões 72
+sonda ef   5211/udp (PC-VoIP)  RTT p50  97.899 ms  p95 110.537 ms  jitter   1.836 ms  perda 0/1200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  97.885 ms  p95 110.542 ms  jitter   1.837 ms  perda 0/1200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  97.959 ms  p95 110.506 ms  jitter   1.732 ms  perda 0/1200 (0.0 %)

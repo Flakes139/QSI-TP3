@@ -1,0 +1,130 @@
+Baseline sem QoS — sessão: /tmp/pycore.35241
+Resultados: /home/core/qsi/experiments/baseline/20261206_001357
+Repetições: 3 x 60 s, pausa 15 s
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2035ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)...
+   [OK] R1-Firewall: filter FORWARD só com ACCEPT, sem a cadeia QOS_FW
+   [OK] R2-Classifier: tabela mangle vazia (sem marcação DSCP)
+   [OK] R3-Policer eth1: sem qdisc de QoS (noqueue)
+4) Servidor: iperf3 e eco das sondas...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+
+5) Repetição 1/3 (00:14:02)
+Sessão: /tmp/pycore.35241
+Resultados: /home/core/qsi/experiments/baseline/20261206_001357/r1
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (67 s; as outras classes começam daqui a 5 s)...
+3) Medição (60 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~62 s)...
+
+===== Resumo (20261206_001402, baseline_r1) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   2.214 ms  perda 2/4687 (0.04 %)
+video  UDP    5.000 Mbit/s  jitter   2.763 ms  perda 111/31250 (0.36 %)
+bulk   TCP  enviado    5.08 Mbit/s  recebido    5.00 Mbit/s  retransmissões 72
+sonda ef   5211/udp (PC-VoIP)  RTT p50  97.899 ms  p95 110.537 ms  jitter   1.836 ms  perda 0/1200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  97.885 ms  p95 110.542 ms  jitter   1.837 ms  perda 0/1200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  97.959 ms  p95 110.506 ms  jitter   1.732 ms  perda 0/1200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/baseline/20261206_001357/r1
+   pausa de 15 s (fila do tbf a esvaziar)...
+
+5) Repetição 2/3 (00:15:27)
+Sessão: /tmp/pycore.35241
+Resultados: /home/core/qsi/experiments/baseline/20261206_001357/r2
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (67 s; as outras classes começam daqui a 5 s)...
+3) Medição (60 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~62 s)...
+
+===== Resumo (20261206_001527, baseline_r2) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   2.955 ms  perda 0/4688 (0.00 %)
+video  UDP    5.000 Mbit/s  jitter   2.750 ms  perda 130/31250 (0.42 %)
+bulk   TCP  enviado    5.06 Mbit/s  recebido    5.00 Mbit/s  retransmissões 67
+sonda ef   5211/udp (PC-VoIP)  RTT p50 100.645 ms  p95 110.812 ms  jitter   1.880 ms  perda 0/1200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50 100.687 ms  p95 110.751 ms  jitter   1.839 ms  perda 0/1200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50 100.605 ms  p95 110.781 ms  jitter   1.812 ms  perda 0/1200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/baseline/20261206_001357/r2
+   pausa de 15 s (fila do tbf a esvaziar)...
+
+5) Repetição 3/3 (00:16:51)
+Sessão: /tmp/pycore.35241
+Resultados: /home/core/qsi/experiments/baseline/20261206_001357/r3
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (67 s; as outras classes começam daqui a 5 s)...
+3) Medição (60 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~62 s)...
+
+===== Resumo (20261206_001651, baseline_r3) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   2.022 ms  perda 1/4688 (0.02 %)
+video  UDP    4.999 Mbit/s  jitter   1.846 ms  perda 107/31246 (0.34 %)
+bulk   TCP  enviado    5.07 Mbit/s  recebido    5.00 Mbit/s  retransmissões 73
+sonda ef   5211/udp (PC-VoIP)  RTT p50  99.506 ms  p95 110.597 ms  jitter   1.820 ms  perda 0/1200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  99.231 ms  p95 110.578 ms  jitter   1.807 ms  perda 0/1200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  99.522 ms  p95 110.621 ms  jitter   1.773 ms  perda 0/1200 (0.0 %)
+
+Resultados completos em /home/core/qsi/experiments/baseline/20261206_001357/r3
+
+===== Resumo agregado: 20261206_001357 (3 repetição(ões): r1, r2, r3) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100 0.100 0.100]
+VoIP               jitter ms                  2.397 ± 0.493     [2.214 2.955 2.022]
+VoIP               perda %                     0.02 ± 0.02      [0.04 0.00 0.02]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000 5.000 4.999]
+Vídeo              jitter ms                  2.453 ± 0.526     [2.763 2.750 1.846]
+Vídeo              perda %                     0.37 ± 0.04      [0.36 0.42 0.34]
+Bulk  (TCP, BE)    débito Mbit/s              4.998 ± 0.001     [4.997 4.998 4.997]
+Bulk               retransmissões                71 ± 3         [72 67 73]
+Sonda EF           RTT p50 ms                99.350 ± 1.380     [97.899 100.645 99.506]
+Sonda EF           RTT p95 ms               110.649 ± 0.145     [110.537 110.812 110.597]
+Sonda EF           jitter ms                  1.845 ± 0.031     [1.836 1.880 1.820]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+Sonda AF41         RTT p50 ms                99.268 ± 1.401     [97.885 100.687 99.231]
+Sonda AF41         RTT p95 ms               110.624 ± 0.112     [110.542 110.751 110.578]
+Sonda AF41         jitter ms                  1.828 ± 0.018     [1.837 1.839 1.807]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+Sonda BE           RTT p50 ms                99.362 ± 1.330     [97.959 100.605 99.522]
+Sonda BE           RTT p95 ms               110.636 ± 0.138     [110.506 110.781 110.621]
+Sonda BE           jitter ms                  1.772 ± 0.040     [1.732 1.812 1.773]
+Sonda BE           perda %                     0.00 ± 0.00      [0.00 0.00 0.00]
+tbf R4 eth1        pacotes descartados          188 ± 8         [185 197 181]
+* sem VNFs o R2 não marca DSCP: todo o tráfego é BE; as etiquetas indicam a classe que representa
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 2.397 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.021 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)       110.649 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.371 %  (limite 1 %): dentro do limite
+
+Resultados completos em /home/core/qsi/experiments/baseline/20261206_001357

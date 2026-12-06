@@ -1,0 +1,4 @@
+Modo VM — sessão: /tmp/pycore.35241 — nó: R4-Monitor eth1
+tc qdisc show dev eth1 (R4-Monitor):
+  qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+[OK] tbf 10mbit (burst 15k, latency 100ms) na saída de R4-Monitor eth1 (sentido clientes -> Servidor)
