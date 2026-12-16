@@ -38,7 +38,7 @@
   #text(size: 11pt)[Relatório final]
   #v(0.3em)
   #text(size: 9pt)[
-    Gonçalo Freitas (pg65413) · Vasco Gonçalves (pg64040) · Bruno Marinho (pg65767)
+    Gonçalo Freitas (pg65413) · Vasco Gonçalves (pg64040)
   ]
 ]
 
