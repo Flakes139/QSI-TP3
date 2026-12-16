@@ -1,0 +1,336 @@
+{
+  "repeticoes": [
+    "r1"
+  ],
+  "metricas": {
+    "voip.debito_mbps": {
+      "n": 1,
+      "media": 0.10003113973219831,
+      "desvio": 0.0,
+      "valores": [
+        0.10003113973219831
+      ]
+    },
+    "voip.jitter_ms": {
+      "n": 1,
+      "media": 0.05075926189610824,
+      "desvio": 0.0,
+      "valores": [
+        0.05075926189610824
+      ]
+    },
+    "voip.perda_pct": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "video.debito_mbps": {
+      "n": 1,
+      "media": 5.000136999369803,
+      "desvio": 0.0,
+      "valores": [
+        5.000136999369803
+      ]
+    },
+    "video.jitter_ms": {
+      "n": 1,
+      "media": 2.938567111790107,
+      "desvio": 0.0,
+      "valores": [
+        2.938567111790107
+      ]
+    },
+    "video.perda_pct": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "bulk.debito_mbps": {
+      "n": 1,
+      "media": 4.874421562532361,
+      "desvio": 0.0,
+      "valores": [
+        4.874421562532361
+      ]
+    },
+    "bulk.retransmissoes": {
+      "n": 1,
+      "media": 30,
+      "desvio": 0.0,
+      "valores": [
+        30
+      ]
+    },
+    "sonda_ef.rtt_p50_ms": {
+      "n": 1,
+      "media": 0.354,
+      "desvio": 0.0,
+      "valores": [
+        0.354
+      ]
+    },
+    "sonda_ef.rtt_p95_ms": {
+      "n": 1,
+      "media": 0.894,
+      "desvio": 0.0,
+      "valores": [
+        0.894
+      ]
+    },
+    "sonda_ef.rtt_p99_ms": {
+      "n": 1,
+      "media": 2.148,
+      "desvio": 0.0,
+      "valores": [
+        2.148
+      ]
+    },
+    "sonda_ef.jitter_ms": {
+      "n": 1,
+      "media": 0.245,
+      "desvio": 0.0,
+      "valores": [
+        0.245
+      ]
+    },
+    "sonda_ef.perda_pct": {
+      "n": 1,
+      "media": 0.0,
+      "desvio": 0.0,
+      "valores": [
+        0.0
+      ]
+    },
+    "sonda_af41.rtt_p50_ms": {
+      "n": 1,
+      "media": 0.373,
+      "desvio": 0.0,
+      "valores": [
+        0.373
+      ]
+    },
+    "sonda_af41.rtt_p95_ms": {
+      "n": 1,
+      "media": 24.556,
+      "desvio": 0.0,
+      "valores": [
+        24.556
+      ]
+    },
+    "sonda_af41.rtt_p99_ms": {
+      "n": 1,
+      "media": 31.226,
+      "desvio": 0.0,
+      "valores": [
+        31.226
+      ]
+    },
+    "sonda_af41.jitter_ms": {
+      "n": 1,
+      "media": 2.863,
+      "desvio": 0.0,
+      "valores": [
+        2.863
+      ]
+    },
+    "sonda_af41.perda_pct": {
+      "n": 1,
+      "media": 0.0,
+      "desvio": 0.0,
+      "valores": [
+        0.0
+      ]
+    },
+    "sonda_be.rtt_p50_ms": {
+      "n": 1,
+      "media": 77.784,
+      "desvio": 0.0,
+      "valores": [
+        77.784
+      ]
+    },
+    "sonda_be.rtt_p95_ms": {
+      "n": 1,
+      "media": 103.523,
+      "desvio": 0.0,
+      "valores": [
+        103.523
+      ]
+    },
+    "sonda_be.rtt_p99_ms": {
+      "n": 1,
+      "media": 112.092,
+      "desvio": 0.0,
+      "valores": [
+        112.092
+      ]
+    },
+    "sonda_be.jitter_ms": {
+      "n": 1,
+      "media": 6.616,
+      "desvio": 0.0,
+      "valores": [
+        6.616
+      ]
+    },
+    "sonda_be.perda_pct": {
+      "n": 1,
+      "media": 1.75,
+      "desvio": 0.0,
+      "valores": [
+        1.75
+      ]
+    },
+    "tbf.descartes": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "r3.police_descartes": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "r3.ef_descartes": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "r3.ef_pacotes": {
+      "n": 1,
+      "media": 1979,
+      "desvio": 0.0,
+      "valores": [
+        1979
+      ]
+    },
+    "r3.af41_descartes": {
+      "n": 1,
+      "media": 0,
+      "desvio": 0.0,
+      "valores": [
+        0
+      ]
+    },
+    "r3.af41_pacotes": {
+      "n": 1,
+      "media": 10818,
+      "desvio": 0.0,
+      "valores": [
+        10818
+      ]
+    },
+    "r3.be_descartes": {
+      "n": 1,
+      "media": 40,
+      "desvio": 0.0,
+      "valores": [
+        40
+      ]
+    },
+    "r3.be_pacotes": {
+      "n": 1,
+      "media": 11874,
+      "desvio": 0.0,
+      "valores": [
+        11874
+      ]
+    },
+    "monitor.ef_MB": {
+      "n": 1,
+      "media": 0.330676,
+      "desvio": 0.0,
+      "valores": [
+        0.330676
+      ]
+    },
+    "monitor.ef_mbps": {
+      "n": 1,
+      "media": 0.09797807407407408,
+      "desvio": 0.0,
+      "valores": [
+        0.09797807407407408
+      ]
+    },
+    "monitor.af41_MB": {
+      "n": 1,
+      "media": 12.828908,
+      "desvio": 0.0,
+      "valores": [
+        12.828908
+      ]
+    },
+    "monitor.af41_mbps": {
+      "n": 1,
+      "media": 3.801157925925926,
+      "desvio": 0.0,
+      "valores": [
+        3.801157925925926
+      ]
+    },
+    "monitor.be_MB": {
+      "n": 1,
+      "media": 17.105795,
+      "desvio": 0.0,
+      "valores": [
+        17.105795
+      ]
+    },
+    "monitor.be_mbps": {
+      "n": 1,
+      "media": 5.068383703703703,
+      "desvio": 0.0,
+      "valores": [
+        5.068383703703703
+      ]
+    }
+  },
+  "limites": {
+    "VoIP jitter": {
+      "valor": 0.05075926189610824,
+      "limite": 30.0,
+      "tipo": "max",
+      "estado": "dentro do limite"
+    },
+    "VoIP perda": {
+      "valor": 0,
+      "limite": 1.0,
+      "tipo": "max",
+      "estado": "dentro do limite"
+    },
+    "VoIP latência (RTT p95 da sonda EF)": {
+      "valor": 0.894,
+      "limite": 150.0,
+      "tipo": "max",
+      "estado": "dentro do limite"
+    },
+    "Vídeo perda": {
+      "valor": 0,
+      "limite": 1.0,
+      "tipo": "max",
+      "estado": "dentro do limite"
+    },
+    "Vídeo débito (~5 Mbit/s)": {
+      "valor": 5.000136999369803,
+      "limite": 4.75,
+      "tipo": "min",
+      "estado": "dentro do limite"
+    }
+  },
+  "erros": []
+}

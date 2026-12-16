@@ -1,0 +1,167 @@
+Experiência COM QoS (cadeia R1 -> R2 -> R3 -> R4) — sessão: /tmp/pycore.35083
+Resultados: /home/core/qsi/experiments/qos/20261216_181152_rapido
+Repetições: 1 x 20 s, pausa 0 s
+Cenário:    normal (vídeo 5M, 1 fluxo bulk)
+
+1) Sessão: conectividade PC-VoIP -> 10.0.2.10...
+   [OK] 3 packets transmitted, 3 received, 0% packet loss, time 2026ms
+2) Gargalo: a aplicar o tbf no R4-Monitor eth1 (zera os contadores)...
+   [OK] qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+3) Cadeia de QoS: a ativar R1 -> R2 -> R3 -> R4 (scripts/cadeia.sh, motor bytes)...
+   [OK] cadeia ativa: firewall -> classificador -> policer -> monitor
+   [OK] firewall: ativa
+   [OK] classificador: ativa
+   [OK] policer: ativa
+   [OK] monitor: ativa
+3b) VNFs: confirmação pela verificação da baseline (esperado: R1, R2 e R3 [ATIVA], R4 com o monitor)...
+   [ATIVA] R1-Firewall: cadeia QOS_FW ligada à FORWARD (firewall do passo 11 ativa; desativar com vnfs/firewall/desativar.sh)
+   [ATIVA] R2-Classifier: 1 regra(s) na tabela mangle (classificador do passo 12?)
+   [ATIVA] R3-Policer eth1: htb presente (policer/escalonador do passo 13; desativar com vnfs/policer/desativar.sh)
+   [AVISO] R4-Monitor: monitor do passo 14 ativo (só contagem, alvo RETURN; não altera o tráfego, permitido)
+4) Servidor: iperf3 e eco das sondas...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+
+5) Repetição 1/1 (18:11:59)
+Sessão: /tmp/pycore.35083
+Resultados: /home/core/qsi/experiments/qos/20261216_181152_rapido/r1
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+   monitor: séries do R4-Monitor em /home/core/qsi/experiments/qos/20261216_181152_rapido/r1/monitor/ (parado no fim da medição)
+2) Bulk a enviar (27 s, 1 fluxo(s); as outras classes começam daqui a 5 s)...
+3) Medição (20 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~22 s)...
+
+===== Resumo (20261216_181159, qos_r1) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   0.051 ms  perda 0/1563 (0.00 %)
+video  UDP    5.000 Mbit/s  jitter   2.939 ms  perda 0/10417 (0.00 %)
+bulk   TCP  enviado    4.94 Mbit/s  recebido    4.87 Mbit/s  retransmissões 30
+sonda ef   5211/udp (PC-VoIP)  RTT p50   0.354 ms  p95   0.894 ms  jitter   0.245 ms  perda 0/400 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50   0.373 ms  p95  24.556 ms  jitter   2.863 ms  perda 0/400 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  77.784 ms  p95 103.523 ms  jitter   6.616 ms  perda 7/400 (1.75 %)
+monitor R4 Amostras:    28 com sucesso, 0 falhadas (intervalo 1.0 s)
+monitor R4 Média eth1:  EF 0.098, AF41 3.801, BE 5.068 Mbit/s (bytes IP por classe DSCP)
+monitor R4 Média eth1 tx: 9.068 Mbit/s (/proc/net/dev)
+monitor R4 tbf eth1:    0 descarte(s) no período
+
+Resultados completos em /home/core/qsi/experiments/qos/20261216_181152_rapido/r1
+
+A desativar a cadeia de QoS (R4 -> R1)...
+   [OK] cadeia desativada (ver cadeia_desativar.txt)
+
+===== Resumo agregado: 20261216_181152_rapido (1 repetição(ões): r1) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100]
+VoIP               jitter ms                  0.051 ± 0.000     [0.051]
+VoIP               perda %                     0.00 ± 0.00      [0.00]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000]
+Vídeo              jitter ms                  2.939 ± 0.000     [2.939]
+Vídeo              perda %                     0.00 ± 0.00      [0.00]
+Bulk  (TCP, BE)    débito Mbit/s              4.874 ± 0.000     [4.874]
+Bulk               retransmissões                30 ± 0         [30]
+Sonda EF           RTT p50 ms                 0.354 ± 0.000     [0.354]
+Sonda EF           RTT p95 ms                 0.894 ± 0.000     [0.894]
+Sonda EF           RTT p99 ms                 2.148 ± 0.000     [2.148]
+Sonda EF           jitter ms                  0.245 ± 0.000     [0.245]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00]
+Sonda AF41         RTT p50 ms                 0.373 ± 0.000     [0.373]
+Sonda AF41         RTT p95 ms                24.556 ± 0.000     [24.556]
+Sonda AF41         RTT p99 ms                31.226 ± 0.000     [31.226]
+Sonda AF41         jitter ms                  2.863 ± 0.000     [2.863]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00]
+Sonda BE           RTT p50 ms                77.784 ± 0.000     [77.784]
+Sonda BE           RTT p95 ms               103.523 ± 0.000     [103.523]
+Sonda BE           RTT p99 ms               112.092 ± 0.000     [112.092]
+Sonda BE           jitter ms                  6.616 ± 0.000     [6.616]
+Sonda BE           perda %                     1.75 ± 0.00      [1.75]
+tbf R4 eth1        pacotes descartados            0 ± 0         [0]
+R3 police AF41     pacotes descartados            0 ± 0         [0]
+R3 htb 1:10 EF     pacotes descartados            0 ± 0         [0]
+R3 htb 1:20 AF41   pacotes descartados            0 ± 0         [0]
+R3 htb 1:30 BE     pacotes descartados           40 ± 0         [40]
+Monitor R4 EF      MB na eth1                  0.33 ± 0.00      [0.33]
+Monitor R4 EF      Mbit/s médio               0.098 ± 0.000     [0.098]
+Monitor R4 AF41    MB na eth1                 12.83 ± 0.00      [12.83]
+Monitor R4 AF41    Mbit/s médio               3.801 ± 0.000     [3.801]
+Monitor R4 BE      MB na eth1                 17.11 ± 0.00      [17.11]
+Monitor R4 BE      Mbit/s médio               5.068 ± 0.000     [5.068]
+* com a cadeia de QoS: o R2 marca EF/AF41/BE pelo destino; o R3 escalona (htb) e policia o AF41
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 0.051 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.000 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)         0.894 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.000 %  (limite 1 %): dentro do limite
+  Vídeo débito (~5 Mbit/s)                    5.000 Mbit/s (mínimo 4.75 Mbit/s): dentro do limite
+
+7) Comparação com a baseline /home/core/qsi/experiments/baseline/20261206_001357 -> /home/core/qsi/experiments/qos/20261216_181152_rapido/comparacao/
+   [OK] gráficos e CSV (ver comparacao_analisar.txt)
+# Comparação antes/depois: sem QoS vs cadeia completa (passo 18)
+
+- **Baseline (sem QoS):** `/home/core/qsi/experiments/baseline/20261206_001357` (3 repetição(ões), 60 s por repetição)
+- **Com QoS (cadeia R1→R4):** `/home/core/qsi/experiments/qos/20261216_181152_rapido` (1 repetição(ões), 20 s por repetição, cenário normal (vídeo 5M, 1 fluxo bulk))
+- Valores: média ± desvio-padrão amostral entre repetições. Variação: diferença relativa da QoS em relação à baseline, ou fator (÷/×) quando muda mais de 10 vezes.
+- Limites da proposta: VoIP latência ≤ 150 ms (comparada com o RTT p95 da sonda EF, que é ida e volta, por isso conservador), jitter ≤ 30 ms, perda ≤ 1 %; vídeo débito ≈ 5 Mbit/s (≥ 4,75) e perda ≤ 1 %.
+- As sondas de RTT (UDP, 20 pkt/s, 64 B) usam as portas classificadas como EF/AF41/BE; sem QoS são todas BE.
+
+## Métricas por classe
+
+| Classe | Métrica | Unid. | Baseline | QoS | Variação | Limite | Cumpre (base) | Cumpre (QoS) |
+|---|---|---|---|---|---|---|---|---|
+| VoIP (EF) | Débito recebido | Mbit/s | 0,100 ± 0,000 | 0,100 | ≈ 0 % |  |  |  |
+| VoIP (EF) | Jitter (iperf3) | ms | 2,397 ± 0,493 | 0,051 | ÷ 47 | ≤ 30 ms | sim | sim |
+| VoIP (EF) | Perda | % | 0,02 ± 0,02 | 0,00 | -100 % | ≤ 1 % | sim | sim |
+| Sonda EF | RTT p50 | ms | 99,35 ± 1,38 | 0,35 | ÷ 281 |  |  |  |
+| Sonda EF | RTT p95 | ms | 110,65 ± 0,14 | 0,89 | ÷ 124 | ≤ 150 ms | sim | sim |
+| Sonda EF | RTT p99 | ms | 111,72 ± 0,18 | 2,15 | ÷ 52 |  |  |  |
+| Sonda EF | Jitter do RTT | ms | 1,845 ± 0,031 | 0,245 | -87 % |  |  |  |
+| Sonda EF | Perda | % | 0,00 ± 0,00 | 0,00 | — |  |  |  |
+| Vídeo (AF41) | Débito recebido | Mbit/s | 5,000 ± 0,000 | 5,000 | ≈ 0 % | ≥ 4,75 Mbit/s | sim | sim |
+| Vídeo (AF41) | Jitter (iperf3) | ms | 2,453 ± 0,526 | 2,939 | +20 % |  |  |  |
+| Vídeo (AF41) | Perda | % | 0,37 ± 0,04 | 0,00 | -100 % | ≤ 1 % | sim | sim |
+| Sonda AF41 | RTT p50 | ms | 99,27 ± 1,40 | 0,37 | ÷ 266 |  |  |  |
+| Sonda AF41 | RTT p95 | ms | 110,62 ± 0,11 | 24,56 | -78 % |  |  |  |
+| Sonda AF41 | RTT p99 | ms | 111,64 ± 0,20 | 31,23 | -72 % |  |  |  |
+| Sonda AF41 | Perda | % | 0,00 ± 0,00 | 0,00 | — |  |  |  |
+| Bulk (BE) | Débito recebido | Mbit/s | 4,998 ± 0,001 | 4,874 | -2 % |  |  |  |
+| Bulk (BE) | Retransmissões TCP |  | 71 ± 3 | 30 | -58 % |  |  |  |
+| Sonda BE | RTT p50 | ms | 99,36 ± 1,33 | 77,78 | -22 % |  |  |  |
+| Sonda BE | RTT p95 | ms | 110,64 ± 0,14 | 103,52 | -6 % |  |  |  |
+| Sonda BE | RTT p99 | ms | 111,64 ± 0,14 | 112,09 | ≈ 0 % |  |  |  |
+| Sonda BE | Perda | % | 0,00 ± 0,00 | 1,75 | de 0 |  |  |  |
+
+## Contadores das VNFs e do gargalo (por repetição)
+
+| Onde | Contador | Unid. | Baseline | QoS |
+|---|---|---|---|---|
+| R4 tbf (gargalo) | Pacotes descartados por repetição |  | 188 ± 8 | 0 |
+| R3 police AF41 | Pacotes descartados por repetição |  | — | 0 |
+| R3 htb 1:10 EF | Pacotes descartados (fila) |  | — | 0 |
+| R3 htb 1:20 AF41 | Pacotes descartados (fila) |  | — | 0 |
+| R3 htb 1:30 BE | Pacotes descartados (fila) |  | — | 40 |
+| R3 htb 1:10 EF | Pacotes enviados |  | — | 1979 |
+| R3 htb 1:20 AF41 | Pacotes enviados |  | — | 10818 |
+| R3 htb 1:30 BE | Pacotes enviados |  | — | 11874 |
+| Monitor R4 EF | Bytes IP na eth1 por repetição | MB | — | 0,33 |
+| Monitor R4 AF41 | Bytes IP na eth1 por repetição | MB | — | 12,83 |
+| Monitor R4 BE | Bytes IP na eth1 por repetição | MB | — | 17,11 |
+| Monitor R4 EF | Débito médio na eth1 | Mbit/s | — | 0,098 |
+| Monitor R4 AF41 | Débito médio na eth1 | Mbit/s | — | 3,801 |
+| Monitor R4 BE | Débito médio na eth1 | Mbit/s | — | 5,068 |
+
+Baseline: sem VNFs, por isso sem contadores do R3; o monitor do R4 só aparece se estava ativo. Os bytes do monitor são bytes IP (sem Ethernet) contados antes do tbf, durante toda a repetição (o bulk começa 5 s antes e acaba 2 s depois das outras classes).
+
+Tabela gravada em /home/core/qsi/experiments/qos/20261216_181152_rapido/comparacao/tabela.md
+
+Resultados completos em /home/core/qsi/experiments/qos/20261216_181152_rapido

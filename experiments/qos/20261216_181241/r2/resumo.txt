@@ -1,0 +1,11 @@
+===== Resumo (20261216_181411, qos_r2) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   0.072 ms  perda 0/4688 (0.00 %)
+video  UDP    4.999 Mbit/s  jitter   4.174 ms  perda 0/31249 (0.00 %)
+bulk   TCP  enviado    4.17 Mbit/s  recebido    4.14 Mbit/s  retransmissões 61
+sonda ef   5211/udp (PC-VoIP)  RTT p50   0.394 ms  p95   2.617 ms  jitter   0.825 ms  perda 0/1200 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50   0.550 ms  p95  32.654 ms  jitter   3.524 ms  perda 0/1200 (0.0 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  78.211 ms  p95 105.648 ms  jitter   6.195 ms  perda 12/1200 (1.0 %)
+monitor R4 Amostras:    68 com sucesso, 0 falhadas (intervalo 1.0 s)
+monitor R4 Média eth1:  EF 0.118, AF41 4.594, BE 4.307 Mbit/s (bytes IP por classe DSCP)
+monitor R4 Média eth1 tx: 9.126 Mbit/s (/proc/net/dev)
+monitor R4 tbf eth1:    0 descarte(s) no período

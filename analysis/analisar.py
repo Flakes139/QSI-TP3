@@ -44,8 +44,14 @@
 #   perda_jitter.png     barras (média ± desvio) de perda, jitter e RTT p95 por
 #                        classe/sonda, com as linhas dos requisitos (VoIP jitter
 #                        <= 30 ms, perda <= 1 %, RTT <= 150 ms)
+#   debito_classes.png   barras do débito recebido por classe (média ± desvio, valor escrito)
+#   rtt_percentis.png    barras do RTT p50/p95/p99 por sonda (média ± desvio), escala log se
+#                        os valores variarem muito (ex.: EF ~0,3 ms com QoS vs ~100 ms sem)
 #   No modo comparação os gráficos ficam lado a lado (uma coluna por
-#   experiência) ou agrupados por experiência; os CSV juntam todas.
+#   experiência) ou agrupados por experiência; os CSV juntam todas. Com várias
+#   repetições: barras = média ± desvio entre repetições, CDF = todos os
+#   pacotes de todas as repetições, séries = média/mediana por segundo.
+#   A tabela antes/depois para o relatório é do scripts/comparar_qos.py (passo 18).
 #
 # Notas: o débito da série temporal do UDP é o enviado (o iperf3 cliente só tem
 # o recebido no fim); o resumo usa o recebido. O início de cada cliente do
@@ -692,6 +698,102 @@ def graf_perda_jitter(plt, exps, caminho):
     plt.close(fig)
 
 
+def _barras_agrupadas(ax, exps, ags, grupos, chave, log=False, casas=2):
+    """Barras média ± desvio: um grupo por elemento de `grupos` ((rótulo, (grupo, métrica))), uma barra por
+    experiência, com o valor escrito por cima. Devolve os valores desenhados (para a escala)."""
+    n = len(exps)
+    larg = 0.8 / n
+    todos = []
+    for i, (e, a) in enumerate(zip(exps, ags)):
+        xs, ys, es = [], [], []
+        for j, (_, k) in enumerate(grupos):
+            v = a.get(k)
+            if v and v["media"] is not None:
+                xs.append(j + (i - (n - 1) / 2) * larg)
+                ys.append(v["media"])
+                es.append(v["desvio"] or 0.0)
+        if not xs:
+            continue
+        cor = chave(i) if callable(chave) else chave
+        ax.bar(xs, ys, width=larg, yerr=es, capsize=3, color=cor, edgecolor="black", lw=0.5,
+               label=e["etiqueta"] if n > 1 else None)
+        for x, y, d in zip(xs, ys, es):
+            topo = y + d
+            todos.append(topo if topo > 0 else y)
+            txt = ("%.*f" % (casas, y)).replace(".", ",")
+            ax.annotate(txt, xy=(x, topo if topo > 0 else y), xytext=(0, 2), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=7, rotation=90 if n > 2 else 0)
+    ax.set_xticks(range(len(grupos)))
+    ax.set_xticklabels([g[0] for g in grupos], fontsize=8)
+    ax.grid(axis="y", alpha=0.3, which="both")
+    pos = [v for v in todos if v > 0]
+    if log and pos and max(pos) / min(pos) > 20:
+        ax.set_yscale("log")
+        ax.set_ylim(min(pos) * 0.5, max(pos) * 4)
+        _numeros_simples(ax.yaxis)
+    else:
+        ax.set_ylim(0, (max(pos) if pos else 1) * 1.2)
+    return todos
+
+
+def _cor_exp(n_exps, classe):
+    """Uma experiência: cor da classe; comparação: cor da experiência (C0, C1, ...)."""
+    return (lambda i: COR[classe]) if n_exps == 1 else (lambda i: "C%d" % i)
+
+
+def graf_debito_classes(plt, exps, caminho):
+    """Débito médio recebido por classe (média ± desvio entre repetições), lado a lado por experiência."""
+    ags = [agregado(e) for e in exps]
+    cls = [c for c in CLASSES if any((c, "debito_mbps") in a for a in ags)]
+    fig, axs = plt.subplots(1, len(cls), figsize=(3.6 * len(cls), 4.4), squeeze=False)
+    axs = axs[0]
+    for ax, c in zip(axs, cls):
+        _barras_agrupadas(ax, exps, ags, [(ROTULO[c], (c, "debito_mbps"))], _cor_exp(len(exps), c),
+                          casas=3 if c == "voip" else 2)
+        ax.set_title(ROTULO[c] + (" (tracejado = nominal 5 Mbit/s)" if c == "video" else ""), fontsize=10)
+        if c == "video":
+            ax.axhline(5.0, color="0.3", ls="--", lw=1)
+            ax.set_ylim(0, max(ax.get_ylim()[1], 6.0))
+    axs[0].set_ylabel("débito recebido (Mbit/s)")
+    sub = ("iperf3, débito recebido no Servidor (no bulk inclui os 5 s antes e 2 s depois da medição); "
+           "barras de erro = desvio entre repetições")
+    _cabecalho(fig, "Débito por classe" + ("" if len(exps) == 1 else ": " + " vs ".join(e["etiqueta"] for e in exps)),
+               sub, *(_legenda_unica(axs) if len(exps) > 1 else ([], [])))
+    fig.savefig(caminho, dpi=DPI)
+    plt.close(fig)
+
+
+def graf_rtt_percentis(plt, exps, caminho):
+    """RTT p50/p95/p99 por sonda (média ± desvio entre repetições), escala log se os valores variarem muito."""
+    ags = [agregado(e) for e in exps]
+    sondas = [s for s in SONDAS if any((s, "rtt_p50_ms") in a for a in ags)]
+    fig, axs = plt.subplots(1, len(sondas), figsize=(4.6 * len(sondas), 4.6), squeeze=False, sharey=True)
+    axs = axs[0]
+    todos = []
+    for ax, s in zip(axs, sondas):
+        grupos = [("p50", (s, "rtt_p50_ms")), ("p95", (s, "rtt_p95_ms")), ("p99", (s, "rtt_p99_ms"))]
+        todos += _barras_agrupadas(ax, exps, ags, grupos, _cor_exp(len(exps), s), casas=2)
+        ax.set_title(ROTULO[s], fontsize=10)
+    pos = [v for v in todos if v > 0]
+    if pos and max(pos) / min(pos) > 20:          # sharey: basta no primeiro eixo
+        axs[0].set_yscale("log")
+        axs[0].set_ylim(min(pos) * 0.5, max(max(pos), LIM_RTT_MS) * 4)
+        _numeros_simples(axs[0].yaxis)
+        log = True
+    else:
+        axs[0].set_ylim(0, max(pos + [LIM_RTT_MS]) * 1.2)
+        log = False
+    for ax in axs:
+        _linha_limite(ax, LIM_RTT_MS, "limite %g ms" % LIM_RTT_MS)
+    axs[0].set_ylabel("RTT (ms%s)" % (", escala log" if log else ""))
+    sub = "sondas UDP de eco (20 pkt/s); barras de erro = desvio entre repetições"
+    _cabecalho(fig, "RTT p50 / p95 / p99 por classe"
+               + ("" if len(exps) == 1 else ": " + " vs ".join(e["etiqueta"] for e in exps)),
+               sub, *(_legenda_unica(axs) if len(exps) > 1 else ([], [])))
+    fig.savefig(caminho, dpi=DPI)
+    plt.close(fig)
+
+
 def gerar_graficos(exps, saida):
     try:
         import matplotlib
@@ -703,7 +805,8 @@ def gerar_graficos(exps, saida):
         return None
     feitos = []
     for nome, f in [("debito_tempo.png", graf_debito_tempo), ("rtt_tempo.png", graf_rtt_tempo),
-                    ("rtt_cdf.png", graf_rtt_cdf), ("perda_jitter.png", graf_perda_jitter)]:
+                    ("rtt_cdf.png", graf_rtt_cdf), ("perda_jitter.png", graf_perda_jitter),
+                    ("debito_classes.png", graf_debito_classes), ("rtt_percentis.png", graf_rtt_percentis)]:
         try:
             f(plt, exps, os.path.join(saida, nome))
             feitos.append(nome)

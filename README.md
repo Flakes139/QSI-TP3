@@ -66,9 +66,10 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
 - [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. testado na VM: T13 PASSOU (`experiments/testes/20261204_122139/`); sonda EF p95 0,66 ms sem VNF, 0,77 ms com bytes, 1,40 ms com scapy
 - [x] VNF Policiamento + Escalonamento no R3 (`vnfs/policer/`, passo 13): `tc htb` a 9,5 Mbit/s na eth1 com classes EF (prioridade), AF41 (policer token bucket) e BE, filtros só por DSCP, ativar/desativar idempotentes, contadores por classe; teste T14 com a cadeia R1+R2+R3. testado na VM: T14 PASSOU (`experiments/testes/20261206_004609/`), sonda EF 0,36 ms contra ~99 ms na baseline
-- [x] Script `scripts/cadeia.sh` que liga/desliga a cadeia completa R1 → R2 → R3 → R4 por ordem (passo 15). **Falta testar na VM** (T15)
+- [x] Script `scripts/cadeia.sh` que liga/desliga a cadeia completa R1 → R2 → R3 → R4 por ordem (passo 15), testado na VM no T15
 - [x] Gráficos do `analisar.py` sem sobreposição do título e com as legendas fora dos dados (PNG da baseline regenerados)
 - [x] VNF Monitorização no R4 (`vnfs/monitor/`, passo 14): exporter Prometheus só com biblioteca padrão (interfaces, tbf do gargalo, débito por classe DSCP das regras de contagem na mangle do R4), proxy na VM para o Prometheus (porta 9101), coletor de séries em CSV (`monitor.sh recolher`, `run.sh --monitor`), teste T15. testado na VM: T15 PASSOU (`experiments/testes/20261216_172455/`), bytes por classe batem com o tráfego (tx / soma = 1,011)
+- [x] Experiência antes/depois (passo 18, **testada na VM**: `experiments/qos/20261216_181241/comparacao/tabela.md`, sonda EF p50 99 → 0,42 ms): `scripts/experiencia_qos.sh` (= `baseline.sh --com-qos`) corre a mesma experiência da baseline com a cadeia ativa, desativa-a no fim e gera a comparação (`comparacao/tabela.md` e gráficos lado a lado); opções `--rapido` e `--agressivo`. **Falta correr na VM**
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -86,8 +87,12 @@ ESTADO.md                  plano e estado de cada passo
 scripts/
   check_connectivity.sh    verificação de IPs, rotas OSPF, pings e qdiscs do gargalo (passo 4)
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
-  baseline.sh              experiência baseline sem QoS (VM, via vcmd): tbf, VNFs inativas, N repetições do run.sh (passo 6)
-  baseline_resumo.py       resumo agregado das repetições (média e desvio por classe e sonda, limites da proposta)
+  baseline.sh              experiência baseline sem QoS (VM, via vcmd): tbf, VNFs inativas, N repetições do run.sh (passo 6);
+                           --com-qos: a mesma experiência com a cadeia ativa (passo 18); --rapido, --agressivo
+  experiencia_qos.sh       atalho para baseline.sh --com-qos (passo 18)
+  baseline_resumo.py       resumo agregado das repetições (média e desvio por classe e sonda, limites da proposta;
+                           com QoS também police/classes do R3 e bytes por classe do monitor)
+  comparar_qos.py          tabela antes/depois em Markdown (comparacao/tabela.md, passo 18)
   cadeia.sh                ativar | desativar | estado da cadeia R1 -> R2 -> R3 -> R4 (via vcmd; passo 15)
 traffic/                   geração de tráfego e medição de RTT (passos 5 e 5a)
   run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + 3 sondas de RTT,
@@ -136,7 +141,10 @@ experiments/
                                           das sondas, meta, resumo)
   baseline/<AAAAMMDD_HHMMSS>/             resultados de scripts/baseline.sh: meta.txt, vnfs.txt, tbf_*.txt,
                                           r1/, r2/, ... (uma pasta do run.sh por repetição), resumo.txt,
-                                          agregado.json, baseline.log
+                                          agregado.json, baseline.log (sufixos _agressivo, _rapido)
+  qos/<AAAAMMDD_HHMMSS>/                  resultados de scripts/experiencia_qos.sh: a mesma estrutura, mais
+                                          cadeia_*.txt, tc_r3_*.txt, rK/monitor/ e comparacao/ (tabela.md,
+                                          CSV e PNG da comparação com a baseline)
   <pasta>/analise/                        saída de analysis/analisar.py (CSV e PNG)
   <pasta do run.sh>/monitor/              séries do R4 com run.sh --monitor (metricas.csv, debito.csv, resumo.txt)
   monitor/<AAAAMMDD_HHMMSS>/              saída de vnfs/monitor/monitor.sh recolher (mesmos ficheiros)
@@ -216,6 +224,7 @@ sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk       # só algumas class
 sudo bash /home/core/qsi/traffic/run.sh --intruso            # mais as tentativas do PC-Intruso
 sudo bash /home/core/qsi/traffic/run.sh --sem-sondas --ping  # sem sondas, com ping (diagnóstico)
 sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline  # sufixo na pasta de resultados
+sudo bash /home/core/qsi/traffic/run.sh --video-taxa 7M --bulk-fluxos 2   # vídeo acima do contrato, 2 fluxos TCP
 sudo bash /home/core/qsi/traffic/run.sh --saida /home/core/qsi/experiments/x   # pasta de resultados fixa
 ```
 
@@ -268,7 +277,7 @@ python3 /home/core/qsi/analysis/analisar.py --comparar baseline=/home/core/qsi/e
 python3 -m unittest discover -s analysis/tests -v                  # teste sobre dados fictícios
 ```
 
-Gera `resumo_classes.csv`, `resumo_sondas.csv`, `series_iperf.csv` (1 s), `rtt_pacotes.csv`, `tbf.csv` e `agregado.csv`, e os gráficos `debito_tempo.png`, `rtt_tempo.png`, `rtt_cdf.png` e `perda_jitter.png`. Este último tem as linhas dos requisitos: VoIP jitter ≤ 30 ms, perda ≤ 1 % e RTT ≤ 150 ms.
+Gera `resumo_classes.csv`, `resumo_sondas.csv`, `series_iperf.csv` (1 s), `rtt_pacotes.csv`, `tbf.csv` e `agregado.csv`, e os gráficos `debito_tempo.png`, `rtt_tempo.png`, `rtt_cdf.png`, `perda_jitter.png`, `debito_classes.png` (débito por classe, média ± desvio) e `rtt_percentis.png` (RTT p50/p95/p99 por sonda, em escala log quando os valores variam muito). O `perda_jitter.png` tem as linhas dos requisitos: VoIP jitter ≤ 30 ms, perda ≤ 1 % e RTT ≤ 150 ms. Com várias repetições, as barras são média ± desvio entre repetições e a CDF junta os pacotes de todas.
 
 ### VNF Controlo de Acesso no R1 (passo 11)
 
@@ -397,6 +406,25 @@ sudo bash /home/core/qsi/vnfs/monitor/teste.sh                     # teste isola
 ```
 
 No terminal do nó R4-Monitor: `bash /home/core/qsi/vnfs/monitor/monitor.sh ativar --local` (sem proxy). O `coletor.py` grava `metricas.csv` (formato longo: `t_s,t_unix,metrica,labels,valor`), `debito.csv` (Mbit/s por classe na eth1, tx da eth1, descartes e fila do tbf em cada intervalo) e `resumo.txt`. O monitor só conta, por isso o `baseline.sh` aceita-o (fica registado como aviso no `meta.txt`). Como as outras VNFs, perde-se com o Stop da sessão; depois de um novo Start, voltar a correr `ativar` (o proxy fica preso à sessão antiga). Se as regras falharem por falta de módulo: `sudo modprobe xt_dscp xt_comment` na VM.
+
+### Experiência antes/depois: sem QoS vs cadeia completa (passo 18)
+
+Com a sessão em Start (~40 s para o OSPF, `check_connectivity.sh` sem falhas), num terminal da VM fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/scripts/experiencia_qos.sh --rapido     # ensaio: 1 x 20 s (~1 min)
+sudo bash /home/core/qsi/scripts/experiencia_qos.sh              # 3 x 60 s, pausa 15 s (~5 min), como a baseline
+sudo bash /home/core/qsi/scripts/experiencia_qos.sh --baseline /home/core/qsi/experiments/baseline/<data>
+sudo bash /home/core/qsi/scripts/experiencia_qos.sh --manter     # deixa a cadeia ativa no fim
+sudo bash /home/core/qsi/scripts/baseline.sh --agressivo         # cenário agressivo: vídeo 7 Mbit/s, 2 fluxos bulk...
+sudo bash /home/core/qsi/scripts/experiencia_qos.sh --agressivo  # ...e o mesmo com QoS (compara com a baseline agressiva)
+python3 /home/core/qsi/scripts/comparar_qos.py <baseline> <qos>  # refazer só a tabela
+```
+
+O `experiencia_qos.sh` é um atalho para `baseline.sh --com-qos`: a experiência é a mesma da baseline (mesmo código, cargas, portas, sondas, duração e pausas), mas ativa a cadeia R1 → R2 → R3 → R4 (`cadeia.sh ativar` e `estado`), corre o `run.sh` com `--monitor` e grava o `tc -s` do R3 e o tbf do R4 depois de cada repetição. No fim desativa a cadeia (também em erro ou Ctrl-C) e compara com a baseline mais recente do mesmo cenário em `experiments/baseline/` (as `_rapido` são ignoradas). Tudo fica em `experiments/qos/<data>/`; a comparação fica em `comparacao/`:
+
+- `tabela.md`: por métrica e classe, baseline (média ± desvio) vs QoS, variação, limite da proposta e se cada experiência o cumpre, mais os descartes do tbf do R4, do police e das classes do R3 e os bytes por classe do monitor. Pronta a colar no relatório.
+- os CSV e os 6 gráficos do `analisar.py --comparar`, lado a lado.
 
 ### Testes no CORE
 

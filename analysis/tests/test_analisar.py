@@ -22,7 +22,8 @@ import gerar_dados  # noqa: E402
 import analisar     # noqa: E402
 
 TEM_MPL = importlib.util.find_spec("matplotlib") is not None
-PNGS = ["debito_tempo.png", "rtt_tempo.png", "rtt_cdf.png", "perda_jitter.png"]
+PNGS = ["debito_tempo.png", "rtt_tempo.png", "rtt_cdf.png", "perda_jitter.png", "debito_classes.png",
+        "rtt_percentis.png"]
 
 
 def linhas(caminho):
@@ -78,6 +79,23 @@ class TesteAnalise(unittest.TestCase):
         self.assertEqual(sorted({r["experiencia"] for r in rc}), ["baseline", "cadeia"])
         for p in PNGS:
             self.assertEqual(os.path.isfile(os.path.join(out, p)), TEM_MPL, p)
+
+    def test_tabela_qos(self):
+        # passo 18: scripts/comparar_qos.py (usa scripts/baseline_resumo.py) com a fixture "run" como QoS
+        import shutil
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(AQUI)), "scripts"))
+        import comparar_qos
+        qos = os.path.join(self.tmp.name, "qos")
+        shutil.copytree(self.pasta_run, os.path.join(qos, "r1"))
+        with open(os.path.join(qos, "meta.txt"), "w", encoding="utf-8") as fh:
+            fh.write("Modo:           qos\nDuração:        20 s por repetição\n")
+        out = os.path.join(self.tmp.name, "tabela.md")
+        self.assertEqual(comparar_qos.main([self.base, qos, "-o", out]), 0)
+        with open(out, encoding="utf-8") as fh:
+            txt = fh.read()
+        self.assertIn("| Sonda EF | RTT p95 | ms |", txt)
+        self.assertIn("| R4 tbf (gargalo) |", txt)
+        self.assertEqual(comparar_qos.main([self.base, os.path.join(self.tmp.name, "vazia_qos")]), 2)
 
     def test_sem_graficos_e_erros(self):
         out = os.path.join(self.tmp.name, "sg")

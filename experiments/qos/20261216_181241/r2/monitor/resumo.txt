@@ -1,0 +1,7 @@
+Coletor (passo 14): vcmd /tmp/pycore.35083/R4-Monitor
+Início:      2026-12-16 18:14:13
+Amostras:    68 com sucesso, 0 falhadas (intervalo 1.0 s)
+Período:     67.0 s
+Média eth1:  EF 0.118, AF41 4.594, BE 4.307 Mbit/s (bytes IP por classe DSCP)
+Média eth1 tx: 9.126 Mbit/s (/proc/net/dev)
+tbf eth1:    0 descarte(s) no período

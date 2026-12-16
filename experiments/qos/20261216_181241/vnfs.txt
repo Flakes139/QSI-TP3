@@ -1,0 +1,63 @@
+== R1-Firewall: iptables -S (tabela filter)
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-N QOS_FW
+-N QOS_FW_INTRUSO
+-N QOS_FW_SERV
+-A FORWARD -j QOS_FW
+-A QOS_FW ! -p icmp -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment fw-estado -j ACCEPT
+-A QOS_FW -p icmp -m icmp ! --icmp-type 8 -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment fw-estado-icmp -j ACCEPT
+-A QOS_FW -s 10.0.1.13/32 -m comment --comment fw-intruso -j QOS_FW_INTRUSO
+-A QOS_FW -s 10.0.1.10/32 -d 10.0.2.10/32 -i eth0 -m comment --comment "fw-legit-10.0.1.10" -j QOS_FW_SERV
+-A QOS_FW -s 10.0.1.11/32 -d 10.0.2.10/32 -i eth0 -m comment --comment "fw-legit-10.0.1.11" -j QOS_FW_SERV
+-A QOS_FW -s 10.0.1.12/32 -d 10.0.2.10/32 -i eth0 -m comment --comment "fw-legit-10.0.1.12" -j QOS_FW_SERV
+-A QOS_FW -m limit --limit 10/min --limit-burst 10 -m comment --comment fw-log -j LOG --log-prefix "FW-DROP "
+-A QOS_FW -m comment --comment fw-drop -j DROP
+-A QOS_FW_INTRUSO -p tcp -m tcp --dport 22 -m comment --comment fwi-ssh
+-A QOS_FW_INTRUSO -p tcp -m tcp --dport 80 -m comment --comment fwi-http
+-A QOS_FW_INTRUSO -p tcp -m tcp --dport 5201:5203 -m comment --comment fwi-iperf-tcp
+-A QOS_FW_INTRUSO -p udp -m udp --dport 5201:5203 -m comment --comment fwi-iperf-udp
+-A QOS_FW_INTRUSO -p udp -m udp --dport 5211:5213 -m comment --comment fwi-sondas-udp
+-A QOS_FW_INTRUSO -p icmp -m comment --comment fwi-icmp
+-A QOS_FW_INTRUSO -m limit --limit 10/min --limit-burst 10 -m comment --comment fwi-log -j LOG --log-prefix "FW-INTRUSO "
+-A QOS_FW_INTRUSO -m comment --comment fwi-drop -j DROP
+-A QOS_FW_SERV -p udp -m udp --dport 5201 -m conntrack --ctstate NEW -m comment --comment fws-voip-udp -j ACCEPT
+-A QOS_FW_SERV -p tcp -m tcp --dport 5201 -m conntrack --ctstate NEW -m comment --comment fws-voip-tcp -j ACCEPT
+-A QOS_FW_SERV -p udp -m udp --dport 5202 -m conntrack --ctstate NEW -m comment --comment fws-video-udp -j ACCEPT
+-A QOS_FW_SERV -p tcp -m tcp --dport 5202 -m conntrack --ctstate NEW -m comment --comment fws-video-tcp -j ACCEPT
+-A QOS_FW_SERV -p tcp -m tcp --dport 5203 -m conntrack --ctstate NEW -m comment --comment fws-bulk-tcp -j ACCEPT
+-A QOS_FW_SERV -p udp -m udp --dport 5211:5213 -m conntrack --ctstate NEW -m comment --comment fws-sondas-udp -j ACCEPT
+-A QOS_FW_SERV -p icmp -m icmp --icmp-type 8 -m limit --limit 10/sec --limit-burst 20 -m comment --comment fws-icmp -j ACCEPT
+-A QOS_FW_SERV -p icmp -m icmp --icmp-type 8 -m limit --limit 10/min --limit-burst 10 -m comment --comment fws-icmp-log -j LOG --log-prefix "FW-ICMP-EXC "
+-A QOS_FW_SERV -p icmp -m icmp --icmp-type 8 -m comment --comment fws-icmp-drop -j DROP
+
+== R2-Classifier: iptables -t mangle -S
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-A FORWARD -i eth0 -m comment --comment cls-nfqueue -j NFQUEUE --queue-num 0 --queue-bypass
+
+== R3-Policer: tc qdisc show dev eth1
+qdisc htb 1: root refcnt 2 r2q 10 default 0x30 direct_packets_stat 0 direct_qlen 1000
+qdisc pfifo 30: parent 1:30 limit 30p
+qdisc pfifo 10: parent 1:10 limit 20p
+qdisc pfifo 20: parent 1:20 limit 40p
+
+== R4-Monitor: iptables -t mangle -S
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-N QOS_MON
+-A FORWARD -m comment --comment mon-salto -j QOS_MON
+-A QOS_MON -o eth1 -m dscp --dscp 0x2e -m comment --comment mon-eth1-EF -j RETURN
+-A QOS_MON -o eth1 -m dscp --dscp 0x22 -m comment --comment mon-eth1-AF41 -j RETURN
+-A QOS_MON -o eth1 -m comment --comment mon-eth1-BE -j RETURN
+-A QOS_MON -o eth0 -m dscp --dscp 0x2e -m comment --comment mon-eth0-EF -j RETURN
+-A QOS_MON -o eth0 -m dscp --dscp 0x22 -m comment --comment mon-eth0-AF41 -j RETURN
+-A QOS_MON -o eth0 -m comment --comment mon-eth0-BE -j RETURN
+

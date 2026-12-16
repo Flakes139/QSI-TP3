@@ -1,0 +1,33 @@
+== baseline: /home/core/qsi/experiments/baseline/20261206_001357 (3 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.02 %  jitter   2.397 ms
+   Vídeo débito   5.000 Mbit/s  perda   0.37 %  jitter   2.453 ms
+   Bulk  débito   4.998 Mbit/s  retransmissões 71
+   Sonda EF   RTT p50   99.350 ms  p95  110.649 ms  perda   0.00 %
+   Sonda AF41 RTT p50   99.268 ms  p95  110.624 ms  perda   0.00 %
+   Sonda BE   RTT p50   99.362 ms  p95  110.636 ms  perda   0.00 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+== qos: /home/core/qsi/experiments/qos/20261216_181241 (3 repetição(ões))
+   VoIP  débito   0.100 Mbit/s  perda   0.00 %  jitter   0.218 ms
+   Vídeo débito   5.000 Mbit/s  perda   0.00 %  jitter   1.876 ms
+   Bulk  débito   4.132 Mbit/s  retransmissões 58
+   Sonda EF   RTT p50    0.425 ms  p95    2.268 ms  perda   0.00 %
+   Sonda AF41 RTT p50    0.608 ms  p95   31.492 ms  perda   0.06 %
+   Sonda BE   RTT p50   78.133 ms  p95  104.812 ms  perda   1.14 %
+   requisito VoIP jitter <= 30 ms         cumpre
+   requisito VoIP perda <= 1 %            cumpre
+   requisito RTT p95 sonda EF <= 150 ms   cumpre
+Saída: /home/core/qsi/experiments/qos/20261216_181241/comparacao
+   resumo_classes.csv   18 linha(s) de dados
+   resumo_sondas.csv    18 linha(s) de dados
+   series_iperf.csv     1122 linha(s) de dados
+   rtt_pacotes.csv      21600 linha(s) de dados
+   tbf.csv              6 linha(s) de dados
+   agregado.csv         68 linha(s) de dados
+   debito_tempo.png
+   rtt_tempo.png
+   rtt_cdf.png
+   perda_jitter.png
+   debito_classes.png
+   rtt_percentis.png

@@ -1,0 +1,13 @@
+experiencia,repeticao,classe,protocolo,debito_mbps,debito_enviado_mbps,jitter_ms,perda_pct,pacotes,perdidos,retransmissoes,duracao_s,erro
+baseline,r1,voip,UDP,0.099984,0.099984,2.21375,0.0426712,4687,2,,60.117,
+baseline,r1,video,UDP,4.99999,4.99999,2.76262,0.3552,31250,111,,60.1185,
+baseline,r1,bulk,TCP,4.99739,5.07707,,,,,72,67.0001,
+baseline,r2,voip,UDP,0.100004,0.100004,2.95525,0,4688,0,,60.1102,
+baseline,r2,video,UDP,4.99998,4.99998,2.74998,0.416,31250,130,,60.15,
+baseline,r2,bulk,TCP,4.99835,5.06235,,,,,67,67.0004,
+baseline,r3,voip,UDP,0.10001,0.10001,2.02207,0.0213311,4688,1,,60.1591,
+baseline,r3,video,UDP,4.99921,4.99921,1.8456,0.342444,31246,107,,60.1394,
+baseline,r3,bulk,TCP,4.9972,5.06599,,,,,73,67.0003,
+qos,r1,voip,UDP,0.100031,0.100031,0.0507593,0,1563,0,,20.2242,
+qos,r1,video,UDP,5.00014,5.00014,2.93857,0,10417,0,,20.2761,
+qos,r1,bulk,TCP,4.87442,4.93507,,,,,30,27.0031,

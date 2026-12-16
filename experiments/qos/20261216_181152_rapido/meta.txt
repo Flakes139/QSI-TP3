@@ -1,0 +1,43 @@
+Experiência:    com QoS (cadeia R1 -> R2 -> R3 -> R4), passo 18
+Modo:           qos
+Motor R2:       bytes
+Manter cadeia:  não (desativada no fim)
+Cenário:        normal (vídeo 5M, 1 fluxo bulk)
+Data:           2026-12-16 18:11:56
+Sessão:         /tmp/pycore.35083
+Repositório:    /home/core/qsi
+Commit:         4da31d4 (com alterações locais)
+Kernel:         5.15.0-139-generic
+CORE:           usage: core-daemon [-h] [-f CONFIGFILE] [-p PORT] [--ovs]
+iperf3:         iperf 3.7 (cJSON 1.5.2)
+python3:        Python 3.8.10
+tc:             tc utility, iproute2-ss200127
+Repetições:     1
+Duração:        20 s por repetição (bulk começa antes: ver rK/meta.txt)
+Pausa:          0 s entre repetições
+Intruso:        não
+Etiquetas:      qos_r1 .. qos_r1
+tbf aplicado:   sim (bottleneck.sh)
+--forcar:       não
+VNFs:
+  ATIVA: R1-Firewall: cadeia QOS_FW ligada à FORWARD (firewall do passo 11 ativa; desativar com vnfs/firewall/desativar.sh)
+  ATIVA: R2-Classifier: 1 regra(s) na tabela mangle (classificador do passo 12?)
+  ATIVA: R3-Policer eth1: htb presente (policer/escalonador do passo 13; desativar com vnfs/policer/desativar.sh)
+  aviso: R4-Monitor: monitor do passo 14 ativo (só contagem, alvo RETURN; não altera o tráfego, permitido)
+tc -s qdisc show dev eth1 (R4-Monitor), antes:
+  Modo VM — sessão: /tmp/pycore.35083 — nó: R4-Monitor eth1
+  tc -s qdisc show dev eth1 (R4-Monitor):
+    qdisc tbf 8001: root refcnt 2 rate 10Mbit burst 15Kb lat 100.0ms 
+     Sent 30692763 bytes 26265 pkt (dropped 0, overlimits 0 requeues 0) 
+     backlog 0b 0p requeues 0
+tc qdisc show dev eth1 (R3-Policer):
+  qdisc htb 1: root refcnt 2 r2q 10 default 0x30 direct_packets_stat 0 direct_qlen 1000
+  qdisc pfifo 30: parent 1:30 limit 30p
+  qdisc pfifo 10: parent 1:10 limit 20p
+  qdisc pfifo 20: parent 1:20 limit 40p
+Cadeia (cadeia.sh estado, antes):
+  firewall: ativa
+  classificador: ativa
+  policer: ativa
+  monitor: ativa
+Baseline de referência: /home/core/qsi/experiments/baseline/20261206_001357

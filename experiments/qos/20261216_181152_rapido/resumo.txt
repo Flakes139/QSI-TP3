@@ -1,0 +1,44 @@
+===== Resumo agregado: 20261216_181152_rapido (1 repetição(ões): r1) =====
+média ± desvio-padrão entre repetições [valor de cada repetição]
+VoIP  (UDP, EF*)   débito Mbit/s              0.100 ± 0.000     [0.100]
+VoIP               jitter ms                  0.051 ± 0.000     [0.051]
+VoIP               perda %                     0.00 ± 0.00      [0.00]
+Vídeo (UDP, AF41*) débito Mbit/s              5.000 ± 0.000     [5.000]
+Vídeo              jitter ms                  2.939 ± 0.000     [2.939]
+Vídeo              perda %                     0.00 ± 0.00      [0.00]
+Bulk  (TCP, BE)    débito Mbit/s              4.874 ± 0.000     [4.874]
+Bulk               retransmissões                30 ± 0         [30]
+Sonda EF           RTT p50 ms                 0.354 ± 0.000     [0.354]
+Sonda EF           RTT p95 ms                 0.894 ± 0.000     [0.894]
+Sonda EF           RTT p99 ms                 2.148 ± 0.000     [2.148]
+Sonda EF           jitter ms                  0.245 ± 0.000     [0.245]
+Sonda EF           perda %                     0.00 ± 0.00      [0.00]
+Sonda AF41         RTT p50 ms                 0.373 ± 0.000     [0.373]
+Sonda AF41         RTT p95 ms                24.556 ± 0.000     [24.556]
+Sonda AF41         RTT p99 ms                31.226 ± 0.000     [31.226]
+Sonda AF41         jitter ms                  2.863 ± 0.000     [2.863]
+Sonda AF41         perda %                     0.00 ± 0.00      [0.00]
+Sonda BE           RTT p50 ms                77.784 ± 0.000     [77.784]
+Sonda BE           RTT p95 ms               103.523 ± 0.000     [103.523]
+Sonda BE           RTT p99 ms               112.092 ± 0.000     [112.092]
+Sonda BE           jitter ms                  6.616 ± 0.000     [6.616]
+Sonda BE           perda %                     1.75 ± 0.00      [1.75]
+tbf R4 eth1        pacotes descartados            0 ± 0         [0]
+R3 police AF41     pacotes descartados            0 ± 0         [0]
+R3 htb 1:10 EF     pacotes descartados            0 ± 0         [0]
+R3 htb 1:20 AF41   pacotes descartados            0 ± 0         [0]
+R3 htb 1:30 BE     pacotes descartados           40 ± 0         [40]
+Monitor R4 EF      MB na eth1                  0.33 ± 0.00      [0.33]
+Monitor R4 EF      Mbit/s médio               0.098 ± 0.000     [0.098]
+Monitor R4 AF41    MB na eth1                 12.83 ± 0.00      [12.83]
+Monitor R4 AF41    Mbit/s médio               3.801 ± 0.000     [3.801]
+Monitor R4 BE      MB na eth1                 17.11 ± 0.00      [17.11]
+Monitor R4 BE      Mbit/s médio               5.068 ± 0.000     [5.068]
+* com a cadeia de QoS: o R2 marca EF/AF41/BE pelo destino; o R3 escalona (htb) e policia o AF41
+
+Comparação com os limites da proposta (médias):
+  VoIP jitter                                 0.051 ms (limite 30 ms): dentro do limite
+  VoIP perda                                  0.000 %  (limite 1 %): dentro do limite
+  VoIP latência (RTT p95 da sonda EF)         0.894 ms (limite 150 ms): dentro do limite
+  Vídeo perda                                 0.000 %  (limite 1 %): dentro do limite
+  Vídeo débito (~5 Mbit/s)                    5.000 Mbit/s (mínimo 4.75 Mbit/s): dentro do limite

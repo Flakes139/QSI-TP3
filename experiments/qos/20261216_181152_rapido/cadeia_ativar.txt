@@ -1,0 +1,17 @@
+== firewall: ativar
+   Modo VM — sessão: /tmp/pycore.35083 — nó: R1-Firewall — ação: ativar
+   LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+   [OK] FORWARD com 1 salto para QOS_FW
+   [OK] o salto para QOS_FW é a 1.ª regra da FORWARD
+   [OK] cadeia QOS_FW com 8 regras
+   [OK] cadeia QOS_FW_INTRUSO com 8 regras
+   [OK] cadeia QOS_FW_SERV com 9 regras
+   [OK] firewall ativa em R1-Firewall: PCs legítimos só para 10.0.2.10 (5201-5203, sondas 5211-5213/udp, ping 10/s); intruso 10.0.1.13 bloqueado
+== classificador: ativar
+   [OK] classificador ativo no R2-Classifier (motor bytes, PID 134); estatísticas em /tmp/qsi-cls/R2-Classifier.json
+== policer: ativar
+   [OK] policer/escalonador ativo no R3-Policer eth1: htb 9500kbit; EF 1mbit prio 0; AF41 police 5300kbit burst 30k; BE 3200kbit (pfifo)
+== monitor: ativar
+   [OK] monitor ativo no R4-Monitor: 6 regras de contagem em mangle/QOS_MON (eth1 eth0); exporter PID 473 em http://0.0.0.0:9100/metrics (dentro do nó)
+   [OK] proxy na VM em http://127.0.0.1:9101/metrics (Prometheus do passo 14b: target 127.0.0.1:9101)
+[OK] cadeia ativa: firewall -> classificador -> policer -> monitor

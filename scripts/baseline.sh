@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
-# baseline.sh — Experiência baseline (sem QoS), passos 6 e 7
+# baseline.sh — Experiência baseline (sem QoS), passos 6 e 7, e experiência com
+#               a cadeia de QoS ativa (--com-qos, passo 18)
 #
 # Corre num terminal normal da VM, FORA dos nós, com a sessão do CORE em Start
 # (~40 s depois do Start, para o OSPF convergir). Usa `vcmd` e os scripts de
@@ -24,6 +25,34 @@
 #   6) resumo agregado por classe (média e desvio entre repetições) com
 #      scripts/baseline_resumo.py
 #
+# Modo --com-qos (passo 18; scripts/experiencia_qos.sh é um atalho para ele):
+# exatamente a mesma experiência (mesmas cargas, portas, sondas, duração e
+# pausas, para a comparação ser justa), com estas diferenças:
+#   3) em vez de exigir VNFs inativas, ativa a cadeia R1 -> R2 -> R3 -> R4 com
+#      scripts/cadeia.sh ativar, confirma-a com cadeia.sh estado (aborta se
+#      não ficarem as 4 ativas) e confirma pela mesma verificação que R1, R2 e
+#      R3 estão ativos (vnfs.txt)
+#   5) o run.sh corre com --monitor (séries do R4 em rK/monitor/) e, além do
+#      tbf do R4, grava `tc -s qdisc/class/filter` da eth1 do R3 antes das
+#      repetições (tc_r3_antes.txt) e depois de cada uma (tc_r3_rK.txt; o
+#      "antes" da repetição K é o "depois" da K-1, porque na pausa não há
+#      tráfego): descartes do police AF41 e de cada classe htb
+#   no fim grava cadeia.sh estado (cadeia_estado_depois.txt), DESATIVA a
+#      cadeia (também em erro ou Ctrl-C, por trap; --manter para a deixar
+#      ativa), faz o resumo e a comparação com a baseline mais recente do mesmo
+#      cenário em experiments/baseline/ (ou --baseline DIR):
+#      analysis/analisar.py --comparar -> <pasta>/comparacao/ (CSV e PNG) e
+#      scripts/comparar_qos.py -> <pasta>/comparacao/tabela.md
+#   Resultados em experiments/qos/<AAAAMMDD_HHMMSS>/ (mesma estrutura).
+#
+# Cenários (iguais nos dois modos, para comparar baseline e QoS do mesmo cenário):
+#   normal (omissão)  VoIP 100 kbit/s, vídeo 5 Mbit/s, 1 fluxo bulk TCP
+#   --agressivo       vídeo a AGR_VIDEO (acima do contrato de 5 Mbit/s do police)
+#                     e AGR_BULK_FLUXOS fluxos bulk (passo 17); pasta <data>_agressivo
+#   --rapido          RAPIDO_N x RAPIDO_T s sem pausa, para validar antes da
+#                     experiência longa; pasta <data>_rapido (nunca é escolhida
+#                     como baseline de referência)
+#
 # Resultados em experiments/baseline/<AAAAMMDD_HHMMSS>/ (pasta resolvida a
 # partir da localização deste script):
 #   meta.txt          data, sessão, commit, versões (kernel, iperf3, python3, tc,
@@ -44,6 +73,8 @@
 #   sudo bash /home/core/qsi/scripts/baseline.sh -n 5 -t 30    # 5 repetições de 30 s
 #   sudo bash /home/core/qsi/scripts/baseline.sh --intruso     # com o PC-Intruso em cada repetição
 #   sudo bash /home/core/qsi/scripts/baseline.sh --forcar      # mesmo com VNFs ativas (só avisa)
+#   sudo bash /home/core/qsi/scripts/baseline.sh --agressivo   # baseline do cenário agressivo
+#   sudo bash /home/core/qsi/scripts/baseline.sh --com-qos     # = scripts/experiencia_qos.sh
 #
 # Opções:
 #   -n | --repeticoes N   número de repetições (omissão: REPETICOES)
@@ -55,11 +86,20 @@
 #   --sessao DIR          diretório da sessão CORE (omissão: o /tmp/pycore.* mais recente)
 #   --saida DIR           grava os resultados em DIR (criada se não existir) em vez de
 #                         experiments/baseline/<AAAAMMDD_HHMMSS>/ (usado por testes/)
+#   --rapido              ensaio curto: RAPIDO_N repetição de RAPIDO_T s, sem pausa
+#                         (-n/-t/-p dados explicitamente têm prioridade)
+#   --agressivo           cenário agressivo (ver acima)
+#   --com-qos             experiência com a cadeia de QoS ativa (passo 18)
+#   --manter              (--com-qos) não desativa a cadeia no fim
+#   --baseline DIR        (--com-qos) baseline de referência para a comparação
+#   --sem-comparacao      (--com-qos) não gera comparacao/
+#   --motor M             (--com-qos) motor do classificador do R2: bytes (omissão) ou scapy
 #   -h | --help           esta ajuda
 #
 # Código de saída: 0 se todas as repetições terminarem sem erro, 1 se alguma
-# falhar, 2 em erro de utilização ou de ambiente, 3 se houver VNFs ativas
-# (sem --forcar).
+# falhar, 2 em erro de utilização ou de ambiente (com --com-qos: também se a
+# cadeia não ativar), 3 se houver VNFs ativas (sem --forcar e sem --com-qos).
+# A comparação final só avisa se falhar (não muda o código de saída).
 # =============================================================================
 set -euo pipefail
 
@@ -81,6 +121,11 @@ NO_INTRUSO="PC-Intruso"
 NO_PING="PC-VoIP"                 # nó usado para verificar a conectividade
 # qdiscs que indicam o policer/escalonador do R3 ativo (passo 13)
 QDISC_QOS_RE='^qdisc (htb|hfsc|prio|cbq|drr|ets|tbf|netem|ingress|clsact)( |$)'
+ETIQUETA_QOS="qos"                # etiqueta das repetições com --com-qos: qos_r1, ...
+MOTOR="bytes"                     # motor do classificador do R2 com --com-qos
+RAPIDO_N=1; RAPIDO_T=20; RAPIDO_P=0   # --rapido
+AGR_VIDEO="7M"                    # --agressivo: vídeo acima do contrato (police a 5300kbit)
+AGR_BULK_FLUXOS=2                 # --agressivo: fluxos TCP do bulk
 # ----------------------------------------------------------------------------
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,20 +135,38 @@ BOTTLENECK="$SCRIPT_DIR/bottleneck.sh"
 RUN="$REPO_ROOT/traffic/run.sh"
 SERVIDOR_SH="$REPO_ROOT/traffic/servidor.sh"
 RESUMO_PY="$SCRIPT_DIR/baseline_resumo.py"
+CADEIA="$SCRIPT_DIR/cadeia.sh"
+COMPARAR_PY="$SCRIPT_DIR/comparar_qos.py"
+ANALISAR="$REPO_ROOT/analysis/analisar.py"
 
 INTRUSO=0
 FORCAR=0
 APLICAR_TBF=1
 SESS=""
 SAIDA=""
+QOS=0
+MANTER=0
+COMPARAR=1
+BASELINE_REF=""
+RAPIDO=0
+AGRESSIVO=0
+N_DADO=0; T_DADO=0; P_DADO=0
+CADEIA_ATIVADA=0                  # 1 depois de tentar ativar a cadeia (o trap desativa-a)
 
 usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -n|--repeticoes)  REPETICOES="${2:?falta o número de repetições}"; shift 2 ;;
-    -t|--duracao)     DURACAO="${2:?falta a duração}"; shift 2 ;;
-    -p|--pausa)       PAUSA="${2:?falta a pausa}"; shift 2 ;;
+    -n|--repeticoes)  REPETICOES="${2:?falta o número de repetições}"; N_DADO=1; shift 2 ;;
+    -t|--duracao)     DURACAO="${2:?falta a duração}"; T_DADO=1; shift 2 ;;
+    -p|--pausa)       PAUSA="${2:?falta a pausa}"; P_DADO=1; shift 2 ;;
+    --rapido)         RAPIDO=1; shift ;;
+    --agressivo)      AGRESSIVO=1; shift ;;
+    --com-qos)        QOS=1; shift ;;
+    --manter)         MANTER=1; shift ;;
+    --baseline)       BASELINE_REF="${2:?falta a pasta da baseline}"; shift 2 ;;
+    --sem-comparacao) COMPARAR=0; shift ;;
+    --motor)          MOTOR="${2:?falta o motor}"; shift 2 ;;
     --intruso)        INTRUSO=1; shift ;;
     --forcar)         FORCAR=1; shift ;;
     --nao-aplicar-tbf) APLICAR_TBF=0; shift ;;
@@ -113,6 +176,29 @@ while [ $# -gt 0 ]; do
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$RAPIDO" -eq 1 ]; then
+  [ "$N_DADO" -eq 1 ] || REPETICOES=$RAPIDO_N
+  [ "$T_DADO" -eq 1 ] || DURACAO=$RAPIDO_T
+  [ "$P_DADO" -eq 1 ] || PAUSA=$RAPIDO_P
+fi
+if [ "$QOS" -eq 0 ] && { [ "$MANTER" -eq 1 ] || [ -n "$BASELINE_REF" ]; }; then
+  echo "--manter e --baseline só fazem sentido com --com-qos" >&2; exit 2
+fi
+if [ -n "$BASELINE_REF" ]; then
+  [ -d "$BASELINE_REF" ] || { echo "Baseline de referência não existe: $BASELINE_REF" >&2; exit 2; }
+  BASELINE_REF="$(cd "$BASELINE_REF" && pwd)"
+fi
+case "$MOTOR" in bytes|scapy) ;; *) echo "Motor inválido: $MOTOR (bytes ou scapy)" >&2; exit 2 ;; esac
+if [ "$QOS" -eq 1 ]; then
+  OUT_BASE="$REPO_ROOT/experiments/qos"
+  ETIQUETA="$ETIQUETA_QOS"
+fi
+SUFIXO=""
+[ "$AGRESSIVO" -eq 1 ] && SUFIXO="${SUFIXO}_agressivo"
+[ "$RAPIDO" -eq 1 ] && SUFIXO="${SUFIXO}_rapido"
+CENARIO="normal (vídeo 5M, 1 fluxo bulk)"
+[ "$AGRESSIVO" -eq 1 ] && CENARIO="agressivo (vídeo $AGR_VIDEO, $AGR_BULK_FLUXOS fluxos bulk)"
 
 inteiro() { [[ "$1" =~ ^[0-9]+$ ]]; }
 inteiro "$REPETICOES" && [ "$REPETICOES" -ge 1 ] || { echo "Número de repetições inválido: $REPETICOES" >&2; exit 2; }
@@ -124,7 +210,9 @@ if [ "$EUID" -ne 0 ]; then
   echo "É preciso root para usar o vcmd: sudo bash $0" >&2; exit 2
 fi
 command -v vcmd >/dev/null 2>&1 || { echo "vcmd não encontrado (correr na VM do CORE, fora dos nós)." >&2; exit 2; }
-for f in "$BOTTLENECK" "$RUN" "$SERVIDOR_SH" "$RESUMO_PY"; do
+FICHEIROS=("$BOTTLENECK" "$RUN" "$SERVIDOR_SH" "$RESUMO_PY")
+[ "$QOS" -eq 1 ] && FICHEIROS+=("$CADEIA" "$COMPARAR_PY" "$ANALISAR")
+for f in "${FICHEIROS[@]}"; do
   [ -f "$f" ] || { echo "Ficheiro em falta: $f" >&2; exit 2; }
 done
 if [ -z "$SESS" ]; then
@@ -148,7 +236,7 @@ if [ -n "$SAIDA" ]; then
   OUT="$(cd "$SAIDA" && pwd)"
   OUT_BASE="$(dirname "$OUT")"
 else
-  OUT="$OUT_BASE/$STAMP"
+  OUT="$OUT_BASE/$STAMP$SUFIXO"
   mkdir -p "$OUT"
 fi
 
@@ -166,11 +254,42 @@ abortar() { local rc="$1"; shift; echo "[ABORTADO] $*" >&2; fix_owner; exit "$rc
 # Tudo o que aparece no ecrã fica também em baseline.log
 exec > >(tee -a "$OUT/baseline.log") 2>&1
 
-trap 'echo; echo "Interrompido (a repetição em curso é parada pelo run.sh)." >&2; fix_owner; exit 130' INT TERM
+# Desativa a cadeia de QoS (--com-qos), se foi ativada e não há --manter.
+# Também corre no trap EXIT: em erro, abortar ou Ctrl-C a cadeia não fica ativa.
+desativar_cadeia() {
+  [ "$CADEIA_ATIVADA" -eq 1 ] || return 0
+  CADEIA_ATIVADA=0
+  if [ "$MANTER" -eq 1 ]; then
+    echo "[AVISO] --manter: a cadeia de QoS continua ativa (desativar: sudo bash $CADEIA desativar)" 2>/dev/null || true
+    return 0
+  fi
+  echo "A desativar a cadeia de QoS (R4 -> R1)..." 2>/dev/null || true
+  if bash "$CADEIA" desativar --sessao "$SESS" </dev/null >"$OUT/cadeia_desativar.txt" 2>&1; then
+    echo "   [OK] cadeia desativada (ver cadeia_desativar.txt)" 2>/dev/null || true
+  else
+    echo "   [FALHA] cadeia.sh desativar falhou: correr sudo bash $CADEIA desativar" 2>/dev/null || true
+  fi
+}
+ao_sair() {
+  local rc=$?
+  # o tee do log pode ter morrido com o Ctrl-C: ignorar SIGPIPE e um 2.º Ctrl-C durante a limpeza
+  trap '' INT TERM PIPE
+  set +e
+  desativar_cadeia
+  fix_owner
+  exit "$rc"
+}
+trap ao_sair EXIT
+trap 'trap "" PIPE; echo 2>/dev/null; echo "Interrompido (a repetição em curso é parada pelo run.sh)." >&2 2>/dev/null; exit 130' INT TERM
 
-echo "Baseline sem QoS — sessão: $SESS"
+if [ "$QOS" -eq 1 ]; then
+  echo "Experiência COM QoS (cadeia R1 -> R2 -> R3 -> R4) — sessão: $SESS"
+else
+  echo "Baseline sem QoS — sessão: $SESS"
+fi
 echo "Resultados: $OUT"
 echo "Repetições: $REPETICOES x $DURACAO s, pausa $PAUSA s$([ "$INTRUSO" -eq 1 ] && echo ', com intruso')"
+echo "Cenário:    $CENARIO"
 echo
 
 echo "1) Sessão: conectividade $NO_PING -> $SERVER_IP..."
@@ -199,7 +318,23 @@ else
 fi
 
 # ------------------------------ 3) VNFs -------------------------------------
-echo "3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3; no R4 o monitor só conta)..."
+if [ "$QOS" -eq 1 ]; then
+  echo "3) Cadeia de QoS: a ativar R1 -> R2 -> R3 -> R4 (scripts/cadeia.sh, motor $MOTOR)..."
+  CADEIA_ATIVADA=1
+  if ! bash "$CADEIA" ativar --sessao "$SESS" --motor "$MOTOR" </dev/null >"$OUT/cadeia_ativar.txt" 2>&1; then
+    tail -15 "$OUT/cadeia_ativar.txt" | sed 's/^/   /'
+    abortar 2 "a cadeia não ativou (ver $OUT/cadeia_ativar.txt)."
+  fi
+  echo "   $(tail -1 "$OUT/cadeia_ativar.txt")"
+  if ! bash "$CADEIA" estado --sessao "$SESS" </dev/null >"$OUT/cadeia_estado_antes.txt" 2>&1; then
+    sed -n '/== Resumo da cadeia/,$p' "$OUT/cadeia_estado_antes.txt" | sed 's/^/   /'
+    abortar 2 "nem todas as VNFs ficaram ativas (ver $OUT/cadeia_estado_antes.txt)."
+  fi
+  sed -n '/== Resumo da cadeia/,$p' "$OUT/cadeia_estado_antes.txt" | sed '1d; s/^ */   [OK] /'
+  echo "3b) VNFs: confirmação pela verificação da baseline (esperado: R1, R2 e R3 [ATIVA], R4 com o monitor)..."
+else
+  echo "3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3; no R4 o monitor só conta)..."
+fi
 N_VNF=0
 VNF_ESTADO=()
 vnf_problema() { N_VNF=$((N_VNF + 1)); VNF_ESTADO+=("ATIVA: $1"); echo "   [ATIVA] $1"; }
@@ -271,7 +406,9 @@ else
   vnf_aviso "$NO_GARGALO: não foi possível ler o iptables ($R4_MG)"
 fi
 
-if [ "$N_VNF" -gt 0 ]; then
+if [ "$QOS" -eq 1 ]; then
+  [ "$N_VNF" -ge 3 ] || abortar 2 "esperadas 3 VNFs ativas em R1, R2 e R3, encontradas $N_VNF (ver $OUT/vnfs.txt)."
+elif [ "$N_VNF" -gt 0 ]; then
   if [ "$FORCAR" -eq 1 ]; then
     echo "   [AVISO] $N_VNF VNF(s) ativa(s), a continuar por causa de --forcar (registado no meta.txt)."
   else
@@ -288,7 +425,16 @@ alteracoes() {
   case "$rc" in 0) ;; 1) echo " (com alterações locais)" ;; *) echo " (estado do git desconhecido)" ;; esac
 }
 {
-  echo "Experiência:    baseline (sem QoS), passos 6 e 7"
+  if [ "$QOS" -eq 1 ]; then
+    echo "Experiência:    com QoS (cadeia R1 -> R2 -> R3 -> R4), passo 18"
+    echo "Modo:           qos"
+    echo "Motor R2:       $MOTOR"
+    echo "Manter cadeia:  $([ "$MANTER" -eq 1 ] && echo 'sim (--manter)' || echo 'não (desativada no fim)')"
+  else
+    echo "Experiência:    baseline (sem QoS), passos 6 e 7"
+    echo "Modo:           baseline"
+  fi
+  echo "Cenário:        $CENARIO"
   echo "Data:           $(date '+%Y-%m-%d %H:%M:%S')"
   echo "Sessão:         $SESS"
   echo "Repositório:    $REPO_ROOT"
@@ -311,6 +457,10 @@ alteracoes() {
   sed 's/^/  /' "$OUT/tbf_antes.txt"
   echo "tc qdisc show dev $IF_POL ($NO_POL):"
   sed 's/^/  /' <<<"${R3_QD:-(vazio)}"
+  if [ "$QOS" -eq 1 ]; then
+    echo "Cadeia (cadeia.sh estado, antes):"
+    sed -n '/== Resumo da cadeia/,$p' "$OUT/cadeia_estado_antes.txt" | sed '1d; s/^ */  /'
+  fi
 } >"$OUT/meta.txt"
 
 # ---------------------------- 4) Servidor -----------------------------------
@@ -324,6 +474,18 @@ sed 's/^/   /' "$OUT/servidor.txt"
 # ---------------------------- 5) Repetições ---------------------------------
 RUN_ARGS=(-t "$DURACAO" --sessao "$SESS")
 [ "$INTRUSO" -eq 1 ] && RUN_ARGS+=(--intruso)
+[ "$AGRESSIVO" -eq 1 ] && RUN_ARGS+=(--video-taxa "$AGR_VIDEO" --bulk-fluxos "$AGR_BULK_FLUXOS")
+[ "$QOS" -eq 1 ] && RUN_ARGS+=(--monitor)
+# contadores do policer/escalonador do R3 (só --com-qos): qdisc, classes htb e filtros com o police
+tc_r3() {
+  {
+    echo "== $NO_POL: tc -s qdisc/class/filter show dev $IF_POL ($(date '+%Y-%m-%d %H:%M:%S'))"
+    no "$NO_POL" tc -s qdisc show dev "$IF_POL"
+    no "$NO_POL" tc -s class show dev "$IF_POL"
+    no "$NO_POL" tc -s filter show dev "$IF_POL"
+  } </dev/null >"$1" 2>&1 || true
+}
+[ "$QOS" -eq 1 ] && tc_r3 "$OUT/tc_r3_antes.txt"
 N_ERR=0
 for k in $(seq 1 "$REPETICOES"); do
   echo
@@ -335,6 +497,7 @@ for k in $(seq 1 "$REPETICOES"); do
     echo "[FALHA] repetição $k: run.sh terminou com código $rc (ver $OUT/r$k)"
   fi
   bash "$BOTTLENECK" --sessao "$SESS" --show </dev/null >"$OUT/tbf_r$k.txt" 2>&1 || true
+  [ "$QOS" -eq 1 ] && tc_r3 "$OUT/tc_r3_r$k.txt"
   if [ "$k" -lt "$REPETICOES" ] && [ "$PAUSA" -gt 0 ]; then
     echo "   pausa de $PAUSA s (fila do tbf a esvaziar)..."
     sleep "$PAUSA"
@@ -342,6 +505,13 @@ for k in $(seq 1 "$REPETICOES"); do
 done
 
 bash "$BOTTLENECK" --sessao "$SESS" --show </dev/null >"$OUT/tbf_depois.txt" 2>&1 || true
+if [ "$QOS" -eq 1 ]; then
+  tc_r3 "$OUT/tc_r3_depois.txt"
+  bash "$CADEIA" estado --sessao "$SESS" </dev/null >"$OUT/cadeia_estado_depois.txt" 2>&1 \
+    || echo "[AVISO] no fim, nem todas as VNFs estavam ativas (ver $OUT/cadeia_estado_depois.txt)"
+  echo
+  desativar_cadeia
+fi
 
 # ------------------------------ 6) Resumo -----------------------------------
 echo
@@ -349,6 +519,50 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$RESUMO_PY" "$OUT" || echo "[AVISO] o resumo agregado falhou (correr: python3 $RESUMO_PY $OUT)"
 else
   echo "(python3 não encontrado na VM: correr noutra máquina python3 scripts/baseline_resumo.py $OUT)"
+fi
+
+# ------------------- 7) Comparação com a baseline (--com-qos) ----------------
+# Baseline de referência: a mais recente em experiments/baseline/ do mesmo cenário
+# (com/sem _agressivo), com repetições, e que não seja um ensaio --rapido
+escolher_baseline() {
+  local d nome
+  while IFS= read -r d; do
+    d="${d%/}"; nome="$(basename "$d")"
+    case "$nome" in *_rapido*) continue ;; esac
+    if [ "$AGRESSIVO" -eq 1 ]; then
+      case "$nome" in *_agressivo*) ;; *) continue ;; esac
+    else
+      case "$nome" in *_agressivo*) continue ;; esac
+    fi
+    compgen -G "$d/r[0-9]*/*.json" >/dev/null || continue
+    echo "$d"; return 0
+  done < <(ls -1d "$REPO_ROOT"/experiments/baseline/*/ 2>/dev/null | sort -r)
+  return 1
+}
+if [ "$QOS" -eq 1 ] && [ "$COMPARAR" -eq 1 ]; then
+  echo
+  REF="$BASELINE_REF"
+  [ -n "$REF" ] || REF="$(escolher_baseline || true)"
+  if [ -z "$REF" ]; then
+    echo "[AVISO] sem baseline do cenário '$CENARIO' em $REPO_ROOT/experiments/baseline/: comparação não gerada."
+    echo "        Correr a baseline (sudo bash $SCRIPT_DIR/baseline.sh$([ "$AGRESSIVO" -eq 1 ] && echo ' --agressivo')) e depois:"
+    echo "        python3 $COMPARAR_PY <baseline> $OUT"
+  elif ! command -v python3 >/dev/null 2>&1; then
+    echo "[AVISO] python3 não encontrado: comparação não gerada."
+  else
+    echo "7) Comparação com a baseline $REF -> $OUT/comparacao/"
+    echo "Baseline de referência: $REF" >>"$OUT/meta.txt"
+    python3 "$ANALISAR" --comparar "baseline=$REF" "qos=$OUT" -o "$OUT/comparacao" </dev/null \
+      >"$OUT/comparacao_analisar.txt" 2>&1 \
+      && echo "   [OK] gráficos e CSV (ver comparacao_analisar.txt)" \
+      || echo "   [AVISO] analisar.py --comparar falhou (ver $OUT/comparacao_analisar.txt)"
+    grep -E '^\[AVISO\]' "$OUT/comparacao_analisar.txt" | sed 's/^/   /' || true
+    if python3 "$COMPARAR_PY" "$REF" "$OUT" -o "$OUT/comparacao/tabela.md" </dev/null; then
+      :
+    else
+      echo "   [AVISO] comparar_qos.py falhou (correr: python3 $COMPARAR_PY $REF $OUT)"
+    fi
+  fi
 fi
 echo
 [ "$N_ERR" -eq 0 ] || echo "[FALHA] $N_ERR repetição(ões) com erro."

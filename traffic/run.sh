@@ -57,6 +57,9 @@
 #   --monitor            grava as métricas do R4 em monitor/ (débito por classe DSCP,
 #                        tx da eth1, descartes e fila do tbf), de MONITOR_INTERVALO em
 #                        MONITOR_INTERVALO s; sem o monitor ativo, só avisa
+#   --video-taxa TAXA    taxa do vídeo no iperf3 -b (omissão: VIDEO_RATE; ex.: 7M no
+#                        cenário agressivo do passo 17/18, acima do contrato de 5 Mbit/s)
+#   --bulk-fluxos N      fluxos TCP em paralelo no bulk (iperf3 -P; omissão: BULK_FLUXOS)
 #   --etiqueta NOME      acrescenta _NOME ao nome da pasta de resultados
 #   --saida DIR          grava os resultados em DIR (criada se não existir) em vez de
 #                        experiments/traffic/<AAAAMMDD_HHMMSS>[_ETIQUETA]/; a etiqueta
@@ -78,6 +81,7 @@ SERVER_IP="10.0.2.10"
 VOIP_PORT=5201;  VOIP_RATE="100K"; VOIP_LEN=160      # UDP -> EF no R2
 VIDEO_PORT=5202; VIDEO_RATE="5M";  VIDEO_LEN=1200    # UDP -> AF41 no R2
 BULK_PORT=5203;  BULK_RATE=0                         # TCP -> BE no R2 (0 = sem limite)
+BULK_FLUXOS=1                     # fluxos TCP em paralelo no bulk (iperf3 -P)
 PING_INTERVALO=0.2                # s entre pings (o R1 aceita até 10/s, passo 11)
 MONITOR_INTERVALO=1               # s entre amostras do monitor do R4 (--monitor, passo 14)
 # Sondas de RTT (passo 5a): classe -> porta UDP do eco no Servidor e nó de origem
@@ -120,6 +124,8 @@ while [ $# -gt 0 ]; do
     --monitor)    MONITOR=1; shift ;;
     --sem-sondas) COM_SONDAS=0; shift ;;
     --ping)       PING=1; shift ;;
+    --video-taxa) VIDEO_RATE="${2:?falta a taxa do vídeo}"; shift 2 ;;
+    --bulk-fluxos) BULK_FLUXOS="${2:?falta o número de fluxos}"; shift 2 ;;
     --etiqueta)   ETIQUETA="${2:?falta a etiqueta}"; shift 2 ;;
     --sessao)     SESS="${2:?falta o diretório da sessão}"; shift 2 ;;
     --saida)      SAIDA="${2:?falta o diretório de saída}"; shift 2 ;;
@@ -143,6 +149,8 @@ SEL=("${SEL_CLS[@]+"${SEL_CLS[@]}"}")
 sel() { [ "${#SEL[@]}" -gt 0 ] && in_list "$1" "${SEL[@]}"; }
 [ "${#SEL[@]}" -gt 0 ] || [ "$COM_SONDAS" -eq 1 ] || [ "$PING" -eq 1 ] || { echo "Nada para lançar." >&2; exit 2; }
 [[ "$DURACAO" =~ ^[0-9]+$ ]] && [ "$DURACAO" -gt 0 ] || { echo "Duração inválida: $DURACAO" >&2; exit 2; }
+[[ "$BULK_FLUXOS" =~ ^[0-9]+$ ]] && [ "$BULK_FLUXOS" -ge 1 ] || { echo "Número de fluxos do bulk inválido: $BULK_FLUXOS" >&2; exit 2; }
+[[ "$VIDEO_RATE" =~ ^[0-9.]+[KMG]?$ ]] || { echo "Taxa do vídeo inválida: $VIDEO_RATE (ex.: 5M, 7M, 6500K)" >&2; exit 2; }
 
 # ------------------------------ Preparação ----------------------------------
 if [ "$EUID" -ne 0 ]; then
@@ -243,7 +251,7 @@ PING_N=$(awk -v d="$DURACAO" -v i="$PING_INTERVALO" 'BEGIN{printf "%d", int(d/i 
   echo "Duração:        $DURACAO s (bulk: $BULK_T s, começa $BULK_AVANCO s antes)"
   echo "VoIP:           $SERVER_IP:$VOIP_PORT/udp $VOIP_RATE, payload $VOIP_LEN B"
   echo "Vídeo:          $SERVER_IP:$VIDEO_PORT/udp $VIDEO_RATE, payload $VIDEO_LEN B"
-  echo "Bulk:           $SERVER_IP:$BULK_PORT/tcp, taxa $BULK_RATE (0 = sem limite)"
+  echo "Bulk:           $SERVER_IP:$BULK_PORT/tcp, taxa $BULK_RATE (0 = sem limite), $BULK_FLUXOS fluxo(s)"
   if [ "$COM_SONDAS" -eq 1 ]; then
     for s in "${SONDAS[@]}"; do
       echo "Sonda $(printf '%-10s' "$s")${SONDA_NO[$s]} -> $SERVER_IP:${SONDA_PORTA[$s]}/udp, $SONDA_TAXA pkt/s, $SONDA_TAMANHO B, timeout $SONDA_TIMEOUT s"
@@ -288,8 +296,8 @@ if [ "$MONITOR" -eq 1 ]; then
 fi
 
 if sel bulk; then
-  echo "2) Bulk a enviar ($BULK_T s; as outras classes começam daqui a $BULK_AVANCO s)..."
-  no "$NO_BULK" bash "$SCRIPT_DIR/bulk.sh" -t "$BULK_T" -s "$SERVER_IP" -p "$BULK_PORT" -b "$BULK_RATE" \
+  echo "2) Bulk a enviar ($BULK_T s, $BULK_FLUXOS fluxo(s); as outras classes começam daqui a $BULK_AVANCO s)..."
+  no "$NO_BULK" bash "$SCRIPT_DIR/bulk.sh" -t "$BULK_T" -s "$SERVER_IP" -p "$BULK_PORT" -b "$BULK_RATE" -P "$BULK_FLUXOS" \
      -o "$OUT/bulk.json" </dev/null 2>"$OUT/bulk.log" &
   PIDS[bulk]=$!
   sleep "$BULK_AVANCO"
