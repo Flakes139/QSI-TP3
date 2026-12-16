@@ -5,7 +5,7 @@ Trabalho Prático 3 da UC **Qualidade de Serviço na Internet** (Universidade do
 O objetivo é construir uma cadeia de **VNFs** (funções de rede virtualizadas) que aplica QoS a tráfego
 multimédia e best-effort numa rede emulada, e medir o impacto em latência, jitter, throughput e perda.
 
-O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**.
+O progresso detalhado, passo a passo, está em **[ESTADO.md](ESTADO.md)**. O relatório final (rascunho completo, por rever pelo grupo) está em **[docs/relatorio.pdf](docs/relatorio.pdf)**.
 
 ## Ambiente
 
@@ -69,8 +69,9 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] Script `scripts/cadeia.sh` que liga/desliga a cadeia completa R1 → R2 → R3 → R4 por ordem (passo 15), testado na VM no T15
 - [x] Gráficos do `analisar.py` sem sobreposição do título e com as legendas fora dos dados (PNG da baseline regenerados)
 - [x] VNF Monitorização no R4 (`vnfs/monitor/`, passo 14): exporter Prometheus só com biblioteca padrão (interfaces, tbf do gargalo, débito por classe DSCP das regras de contagem na mangle do R4), proxy na VM para o Prometheus (porta 9101), coletor de séries em CSV (`monitor.sh recolher`, `run.sh --monitor`), teste T15. testado na VM: T15 PASSOU (`experiments/testes/20261216_172455/`), bytes por classe batem com o tráfego (tx / soma = 1,011)
-- [x] Experiência antes/depois (passo 18, **testada na VM**: `experiments/qos/20261216_181241/comparacao/tabela.md`, sonda EF p50 99 → 0,42 ms): `scripts/experiencia_qos.sh` (= `baseline.sh --com-qos`) corre a mesma experiência da baseline com a cadeia ativa, desativa-a no fim e gera a comparação (`comparacao/tabela.md` e gráficos lado a lado); opções `--rapido` e `--agressivo`. **Falta correr na VM**
+- [x] Experiência antes/depois (passo 18, **testada na VM**: `experiments/qos/20261216_181241/comparacao/tabela.md`, sonda EF p50 99 → 0,42 ms): `scripts/experiencia_qos.sh` (= `baseline.sh --com-qos`) corre a mesma experiência da baseline com a cadeia ativa, desativa-a no fim e gera a comparação (`comparacao/tabela.md` e gráficos lado a lado); opções `--rapido` e `--agressivo`
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
+- [x] Relatório final em Typst (`docs/relatorio.typ` → `docs/relatorio.pdf`, 11 páginas, passo 22): rascunho completo; faltam o link do vídeo e as contribuições de cada elemento (marcadores `[a preencher]`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
 Planeados a partir dos slides de apresentação (2026-11-20): sFlow no R4 (14a), Prometheus e Grafana em Docker (14b) e escalonamento dinâmico (19a).
@@ -152,9 +153,12 @@ experiments/
   testes/<AAAAMMDD_HHMMSS>/               resultados da bateria de testes: RESUMO.txt, TXX.txt e TXX/
 docs/
   proposta.typ             proposta da Fase 1 (Typst): typst compile docs/proposta.typ
+  relatorio.typ            relatório final (Typst, passo 22): typst compile docs/relatorio.typ
+  relatorio.pdf            relatório final compilado
   classifier_explicacao.md o que foi feito no classificador (passo 12) e porquê
-  img/                     imagens da proposta (gantt.png); topologia.png não está no repo, porque o PDF entregue
-                           foi compilado online, por isso a compilação local falha sem ela
+  img/                     imagens da proposta (gantt.png; topologia.png não está no repo, porque o PDF entregue
+                           foi compilado online, por isso a compilação local da proposta falha sem ela) e do
+                           relatório (res_*.png, cópias dos gráficos de experiments/qos/20261216_181241/comparacao/)
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
@@ -425,6 +429,16 @@ O `experiencia_qos.sh` é um atalho para `baseline.sh --com-qos`: a experiência
 
 - `tabela.md`: por métrica e classe, baseline (média ± desvio) vs QoS, variação, limite da proposta e se cada experiência o cumpre, mais os descartes do tbf do R4, do police e das classes do R3 e os bytes por classe do monitor. Pronta a colar no relatório.
 - os CSV e os 6 gráficos do `analisar.py --comparar`, lado a lado.
+
+### Relatório final (passo 22)
+
+Na raiz do repositório, com o [Typst](https://typst.app) instalado (Windows ou VM):
+
+```bash
+typst compile docs/relatorio.typ        # gera docs/relatorio.pdf
+```
+
+Os gráficos do relatório são cópias de `experiments/qos/20261216_181241/comparacao/*.png` em `docs/img/res_*.png`; se a experiência for repetida, copiar os novos PNG para esses nomes e atualizar os números do texto. Antes da entrega, preencher os marcadores `[a preencher]` (link do vídeo e contribuições de cada elemento) e confirmar que o PDF tem entre 10 e 15 páginas.
 
 ### Testes no CORE
 
