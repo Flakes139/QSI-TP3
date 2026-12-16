@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261216_172327) =====
+Repositório: /home/core/qsi (commit 00cbb23)
+Sessão:      /tmp/pycore.35083
+Duração:     2 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T15_monitor              ERRO DE AMBIENTE       2s
+
+RESULTADO T15: ERRO DE AMBIENTE (PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start))
+Total: 0 passaram, 0 falharam, 1 com erro de ambiente

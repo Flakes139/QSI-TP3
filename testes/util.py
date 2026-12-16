@@ -24,6 +24,11 @@
 #                     P{PACOTES,BYTES,DESCARTES,OVERLIMITS,TAXA}
 #   classificador FICH [P]  estatísticas do classifier.py: P{ESTADO,MOTOR,TOTAL,EF,AF41,BE,
 #                     REMARCADOS,ERROS,MEDIA_US,P95_US,MAX_US}
+#   prom FICH [P]     /metrics do exporter do R4 (passo 14): P{UP,HELP,TYPE,AMOSTRAS,INVALIDAS,
+#                     SEM_TYPE,REGRAS,FONTES_OK,EF_BYTES,AF41_BYTES,BE_BYTES,EF_PKT,AF41_PKT,BE_PKT,
+#                     ETH1_TX_BYTES,ETH1_TX_PKT,TBF_DROP,TBF_BYTES} (classes na saída eth1)
+#   prom_series FICH  uma série por linha (nome{labels} ordenado), sem valores, para comparar
+#                     dois /metrics (não é para eval)
 #   razao V1 V2 ...   RAZAO = max/min dos valores (vazio se algum faltar ou for <= 0)
 # Valores em falta ficam vazios.
 # =============================================================================
@@ -205,6 +210,66 @@ def classificador(caminho):
     return r
 
 
+_PROM_LINHA = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(.*)\})?\s+(\S+)(?:\s+-?\d+)?\s*$')
+_PROM_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
+
+
+def _prom_ler(caminho):
+    """Texto do Prometheus -> (amostras [(nome, {labels}, valor)], n_help, tipos {nome}, n_invalidas)."""
+    am, n_help, tipos, inv = [], 0, set(), 0
+    for l in _ler(caminho).splitlines():
+        if not l.strip():
+            continue
+        if l.startswith("# HELP "):
+            n_help += 1
+            continue
+        if l.startswith("# TYPE "):
+            p = l.split()
+            if len(p) >= 4:
+                tipos.add(p[2])
+            continue
+        if l.startswith("#"):
+            continue
+        m = _PROM_LINHA.match(l)
+        try:
+            v = float(m.group(3)) if m else None
+        except ValueError:
+            v = None
+        if v is None:
+            inv += 1
+            continue
+        am.append((m.group(1), dict(_PROM_LABEL.findall(m.group(2) or "")), v))
+    return am, n_help, tipos, inv
+
+
+def _prom_valor(am, nome, **labels):
+    for n, lab, v in am:
+        if n == nome and all(lab.get(k) == w for k, w in labels.items()):
+            return int(v) if v == int(v) else v
+    return None
+
+
+def prom(caminho):
+    am, n_help, tipos, inv = _prom_ler(caminho)
+    nomes = {n for n, _, _ in am}
+    r = {"UP": _prom_valor(am, "qos_exporter_up"), "HELP": n_help, "TYPE": len(tipos), "AMOSTRAS": len(am),
+         "INVALIDAS": inv, "SEM_TYPE": len(nomes - tipos), "REGRAS": _prom_valor(am, "qos_class_rules"),
+         "FONTES_OK": sum(int(v) for n, _, v in am if n == "qos_exporter_source_up")}
+    for c in ("EF", "AF41", "BE"):
+        r[c + "_BYTES"] = _prom_valor(am, "qos_class_bytes_total", **{"class": c, "oif": "eth1"})
+        r[c + "_PKT"] = _prom_valor(am, "qos_class_packets_total", **{"class": c, "oif": "eth1"})
+    r.update(ETH1_TX_BYTES=_prom_valor(am, "qos_iface_bytes_total", iface="eth1", dir="tx"),
+             ETH1_TX_PKT=_prom_valor(am, "qos_iface_packets_total", iface="eth1", dir="tx"),
+             TBF_DROP=_prom_valor(am, "qos_tbf_dropped_total", iface="eth1"),
+             TBF_BYTES=_prom_valor(am, "qos_tbf_sent_bytes_total", iface="eth1"))
+    return r
+
+
+def prom_series(caminho):
+    am = _prom_ler(caminho)[0]
+    return sorted("%s{%s}" % (n, ",".join("%s=%s" % kv for kv in sorted(lab.items()))) for n, lab, _ in am)
+
+
 def razao(valores):
     try:
         v = [float(x) for x in valores]
@@ -230,6 +295,10 @@ def main(a):
     cmd = a[0]
     if cmd == "razao":
         r, pref = razao(a[1:]), ""
+    elif cmd == "prom_series":
+        for linha in prom_series(a[1]):
+            print(linha)
+        return 0
     elif cmd == "dscp":
         if len(a) < 4:
             print("uso: util.py dscp FICH SERVICO DSCP_ESPERADO [PREFIXO]", file=sys.stderr)
@@ -242,7 +311,7 @@ def main(a):
         r, pref = tc_classe(a[1], a[2]), (a[3] if len(a) > 3 else "")
     else:
         f = {"iperf": iperf, "sonda": sonda, "linhas": linhas, "tbf": tbf, "intruso": intruso,
-             "classificador": classificador, "tc_police": tc_police}.get(cmd)
+             "classificador": classificador, "tc_police": tc_police, "prom": prom}.get(cmd)
         if f is None:
             print("subcomando desconhecido: %s" % cmd, file=sys.stderr)
             return 2

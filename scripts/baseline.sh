@@ -13,7 +13,10 @@
 #      (passo 11, vnfs/firewall/) ligada à FORWARD e sem regras filter FORWARD
 #      além de ACCEPT (e política ACCEPT), R2 sem regras na tabela mangle, R3
 #      eth1 sem qdisc de QoS (htb, ingress, ...). Se houver, aborta (ou só
-#      avisa com --forcar)
+#      avisa com --forcar). O monitor do R4 (passo 14, cadeia QOS_MON na
+#      mangle do R4, só regras de contagem com alvo RETURN, e o exporter) NÃO
+#      altera o tráfego: é permitido e fica registado como aviso no meta.txt;
+#      outras regras na mangle do R4 contam como VNF ativa
 #   4) arranca os servidores no Servidor (traffic/servidor.sh)
 #   5) corre traffic/run.sh N vezes (todas as classes + 3 sondas de RTT,
 #      --etiqueta baseline_rK, --saida <pasta>/rK), com PAUSA s entre
@@ -25,7 +28,7 @@
 # partir da localização deste script):
 #   meta.txt          data, sessão, commit, versões (kernel, iperf3, python3, tc,
 #                     CORE), parâmetros, estado das VNFs e tc show
-#   vnfs.txt          iptables/tc dos nós R1, R2 e R3 (prova de que não há QoS)
+#   vnfs.txt          iptables/tc dos nós R1, R2, R3 e mangle do R4 (prova de que não há QoS)
 #   tbf_aplicar.txt, tbf_antes.txt, tbf_r1.txt ... tbf_depois.txt
 #   servidor.txt      saída do servidor.sh
 #   r1/, r2/, ...     uma pasta por repetição (saída do run.sh: voip.json,
@@ -72,6 +75,7 @@ FW_CADEIA="QOS_FW"                # cadeia da firewall do passo 11 (vnfs/firewal
 NO_CLS="R2-Classifier"
 NO_POL="R3-Policer";  IF_POL="eth1"
 NO_GARGALO="R4-Monitor"; IF_GARGALO="eth1"
+MON_CADEIA="QOS_MON"              # cadeia de contagem do monitor do R4 (vnfs/monitor/monitor.sh)
 NOS_PCS=("PC-VoIP" "PC-Video" "PC-Bulk")
 NO_INTRUSO="PC-Intruso"
 NO_PING="PC-VoIP"                 # nó usado para verificar a conectividade
@@ -195,7 +199,7 @@ else
 fi
 
 # ------------------------------ 3) VNFs -------------------------------------
-echo "3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3)..."
+echo "3) VNFs: a confirmar que não há QoS ativa (R1, R2, R3; no R4 o monitor só conta)..."
 N_VNF=0
 VNF_ESTADO=()
 vnf_problema() { N_VNF=$((N_VNF + 1)); VNF_ESTADO+=("ATIVA: $1"); echo "   [ATIVA] $1"; }
@@ -248,6 +252,23 @@ if [ -n "$R3_QOS" ]; then
   vnf_problema "$NO_POL $IF_POL: $(head -1 <<<"$R3_QOS" | awk '{print $2}') presente (policer/escalonador do passo 13; desativar com vnfs/policer/desativar.sh)"
 else
   vnf_ok "$NO_POL $IF_POL: sem qdisc de QoS ($(head -1 <<<"$R3_QD" | awk '{print $2}'))"
+fi
+
+# R4: o monitor (passo 14) só conta (cadeia QOS_MON, alvo RETURN): permitido, com aviso.
+# Qualquer outra regra na mangle do R4 conta como VNF ativa.
+if R4_MG="$(no "$NO_GARGALO" iptables -t mangle -S </dev/null 2>&1)"; then
+  { echo "== $NO_GARGALO: iptables -t mangle -S"; echo "$R4_MG"; echo; } >>"$OUT/vnfs.txt"
+  R4_OUTRAS="$(grep -E '^-A ' <<<"$R4_MG" | grep -Ev -- "^-A ${MON_CADEIA} .* -j RETURN\$|^-A FORWARD (.* )?-j ${MON_CADEIA}\$" || true)"
+  if [ -n "$R4_OUTRAS" ]; then
+    vnf_problema "$NO_GARGALO: $(wc -l <<<"$R4_OUTRAS") regra(s) na mangle que não são de contagem do monitor"
+  elif grep -Eq -- "^-N ${MON_CADEIA}\$" <<<"$R4_MG"; then
+    vnf_aviso "$NO_GARGALO: monitor do passo 14 ativo (só contagem, alvo RETURN; não altera o tráfego, permitido)"
+  else
+    vnf_ok "$NO_GARGALO: mangle sem regras (monitor inativo)"
+  fi
+else
+  { echo "== $NO_GARGALO: iptables -t mangle -S (falhou)"; echo "$R4_MG"; echo; } >>"$OUT/vnfs.txt"
+  vnf_aviso "$NO_GARGALO: não foi possível ler o iptables ($R4_MG)"
 fi
 
 if [ "$N_VNF" -gt 0 ]; then

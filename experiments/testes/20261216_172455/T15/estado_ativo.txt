@@ -1,0 +1,32 @@
+== iptables -t mangle -L FORWARD -v -x -n (R4-Monitor)
+  Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+      pkts      bytes target     prot opt in     out     source               destination         
+         0        0 QOS_MON    all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* mon-salto */
+== iptables -t mangle -L QOS_MON -v -x -n
+  Chain QOS_MON (1 references)
+      pkts      bytes target     prot opt in     out     source               destination         
+         0        0 RETURN     all  --  *      eth1    0.0.0.0/0            0.0.0.0/0            DSCP match 0x2e /* mon-eth1-EF */
+         0        0 RETURN     all  --  *      eth1    0.0.0.0/0            0.0.0.0/0            DSCP match 0x22 /* mon-eth1-AF41 */
+         0        0 RETURN     all  --  *      eth1    0.0.0.0/0            0.0.0.0/0            /* mon-eth1-BE */
+         0        0 RETURN     all  --  *      eth0    0.0.0.0/0            0.0.0.0/0            DSCP match 0x2e /* mon-eth0-EF */
+         0        0 RETURN     all  --  *      eth0    0.0.0.0/0            0.0.0.0/0            DSCP match 0x22 /* mon-eth0-AF41 */
+         0        0 RETURN     all  --  *      eth0    0.0.0.0/0            0.0.0.0/0            /* mon-eth0-BE */
+== exporter
+  [OK]    exporter a correr (PID 160, /tmp/qsi-mon/exporter.pid)
+== métricas (amostra de /metrics)
+  qos_iface_bytes_total{dir="rx",iface="eth1"} 6986
+  qos_iface_bytes_total{dir="tx",iface="eth1"} 8070
+  qos_tbf_sent_bytes_total{iface="eth1"} 246
+  qos_tbf_dropped_total{iface="eth1"} 0
+  qos_tbf_backlog_bytes{iface="eth1"} 0
+  qos_class_bytes_total{class="EF",oif="eth1"} 0
+  qos_class_bytes_total{class="AF41",oif="eth1"} 0
+  qos_class_bytes_total{class="BE",oif="eth1"} 0
+  qos_class_bytes_total{class="EF",oif="eth0"} 0
+  qos_class_bytes_total{class="AF41",oif="eth0"} 0
+  qos_class_bytes_total{class="BE",oif="eth0"} 0
+  qos_exporter_up 1
+== proxy na VM
+  [OK]    proxy a correr (PID 3819, /tmp/qsi-mon/proxy.pid)
+  http://127.0.0.1:9101/metrics
+ESTADO: ativo

@@ -1,0 +1,13 @@
+===== T15 — VNF Monitorização no R4-Monitor e cadeia completa =====
+Data:        2026-12-16 17:23:27
+Repositório: /home/core/qsi (commit 00cbb23)
+Resultados:  /home/core/qsi/experiments/testes/20261216_172327/T15
+Sessão:      /tmp/pycore.35083
+[ERRO]  PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start)
+
+--- Limpeza
+  bash '/home/core/qsi/vnfs/monitor/monitor.sh' desativar --sessao '/tmp/pycore.35083'
+  bash '/home/core/qsi/scripts/cadeia.sh' desativar --sessao '/tmp/pycore.35083'
+
+RESULTADO T15: ERRO DE AMBIENTE (PC-VoIP não chega ao Servidor (o OSPF já convergiu? esperar ~40 s depois do Start))
+Output: /home/core/qsi/experiments/testes/20261216_172327/T15.txt

@@ -1,0 +1,30 @@
+{
+  "classe": "be",
+  "origem": "PC-Bulk",
+  "servidor": "10.0.2.10",
+  "porta": 5213,
+  "taxa_pps": 20.0,
+  "tamanho_bytes": 64,
+  "duracao_s": 20.0,
+  "timeout_s": 1.0,
+  "inicio_unix": 1797441912.74508,
+  "interrompido": false,
+  "enviados": 400,
+  "recebidos": 394,
+  "perdidos": 6,
+  "perda_pct": 1.5,
+  "tardios": 0,
+  "duplicados": 0,
+  "fora_de_ordem": 0,
+  "invalidos": 0,
+  "recusados_icmp": 0,
+  "rtt_ms": {
+    "min": 50.859,
+    "media": 78.424,
+    "p50": 77.66,
+    "p95": 105.572,
+    "p99": 114.147,
+    "max": 121.999
+  },
+  "jitter_ms": 6.379
+}

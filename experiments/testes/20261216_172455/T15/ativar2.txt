@@ -1,0 +1,2 @@
+[OK] monitor ativo no R4-Monitor: 6 regras de contagem em mangle/QOS_MON (eth1 eth0); exporter PID 160 em http://0.0.0.0:9100/metrics (dentro do nó)
+[OK] proxy na VM em http://127.0.0.1:9101/metrics (Prometheus do passo 14b: target 127.0.0.1:9101)

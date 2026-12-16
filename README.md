@@ -31,7 +31,7 @@ PC-Intruso 10.0.1.13 ─┘        10.0.1.1     10.0.12.0/24    10.0.23.0/24  10
 | R1-Firewall | Controlo de acesso pelo emissor: aceita dos PCs legítimos, só para 10.0.2.10, 5201/udp+tcp e 5202/udp+tcp (o iperf3 usa um canal de controlo TCP na mesma porta), 5203/tcp, 5211–5213/udp (sondas de RTT) e ping com limite de taxa, mais as respostas por estado; identifica o PC-Intruso (10.0.1.13) pela origem e pelos serviços não autorizados (ex.: 22/tcp, 80/tcp); descarta e regista o resto | eth0 10.0.1.1/24 · eth1 10.0.12.1/24 |
 | R2-Classifier | Classificação pelo destino, em Python (`classifier.py` via NFQUEUE): marca DSCP por IP de destino + protocolo + porta (udp/5201 VoIP → EF, udp/5202 Vídeo → AF41, tcp/5203 Bulk e restante → BE) | eth0 10.0.12.2/24 · eth1 10.0.23.2/24 |
 | R3-Policer | Policiamento (token bucket) e escalonamento por prioridade (`tc htb`) na eth1 | eth0 10.0.23.3/24 · eth1 10.0.34.3/24 |
-| R4-Monitor | Monitorização: recolha e exportação de métricas | eth0 10.0.34.4/24 · eth1 10.0.2.1/24 |
+| R4-Monitor | Monitorização: regras de contagem por classe DSCP (iptables mangle, só contam) e exporter Prometheus (`exporter.py`, porta 9100 no nó), com proxy na VM (porta 9101) | eth0 10.0.34.4/24 · eth1 10.0.2.1/24 |
 | Servidor | Destino de todo o tráfego (servidores iperf3) | eth0 10.0.2.10/24 |
 
 Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro router da sua sub-rede.
@@ -66,9 +66,9 @@ Os routers usam OSPFv2 (zebra) e os PCs têm rota por omissão para o primeiro r
 - [x] VNF Controlo de Acesso no R1 (`vnfs/firewall/`, passo 11): cadeias iptables próprias (`QOS_FW`), ativar/desativar idempotentes, contadores por regra, teste isolado T12; testado na VM: T12 PASSOU (`experiments/testes/20261202_183416/`)
 - [x] VNF Classificação no R2 em Python (`vnfs/classifier/`, passo 12): `classifier.py` ligado a uma fila NFQUEUE (iptables mangle, `--queue-bypass`), marca DSCP pelo destino (tabela `CLASSES` no topo do ficheiro), preserva ECN, motores `bytes` e `scapy`, estatísticas por classe; `verificar_dscp.py` confirma as marcas no R3; teste T13 com a comparação sem VNF / bytes / scapy. testado na VM: T13 PASSOU (`experiments/testes/20261204_122139/`); sonda EF p95 0,66 ms sem VNF, 0,77 ms com bytes, 1,40 ms com scapy
 - [x] VNF Policiamento + Escalonamento no R3 (`vnfs/policer/`, passo 13): `tc htb` a 9,5 Mbit/s na eth1 com classes EF (prioridade), AF41 (policer token bucket) e BE, filtros só por DSCP, ativar/desativar idempotentes, contadores por classe; teste T14 com a cadeia R1+R2+R3. testado na VM: T14 PASSOU (`experiments/testes/20261206_004609/`), sonda EF 0,36 ms contra ~99 ms na baseline
-- [x] Script `scripts/cadeia.sh` que liga/desliga R1 → R2 → R3 por ordem (adianta o passo 15). **Falta testar na VM**
+- [x] Script `scripts/cadeia.sh` que liga/desliga a cadeia completa R1 → R2 → R3 → R4 por ordem (passo 15). **Falta testar na VM** (T15)
 - [x] Gráficos do `analisar.py` sem sobreposição do título e com as legendas fora dos dados (PNG da baseline regenerados)
-- [ ] VNF de monitorização (R4) e orquestração completa (passos 14–15)
+- [x] VNF Monitorização no R4 (`vnfs/monitor/`, passo 14): exporter Prometheus só com biblioteca padrão (interfaces, tbf do gargalo, débito por classe DSCP das regras de contagem na mangle do R4), proxy na VM para o Prometheus (porta 9101), coletor de séries em CSV (`monitor.sh recolher`, `run.sh --monitor`), teste T15. testado na VM: T15 PASSOU (`experiments/testes/20261216_172455/`), bytes por classe batem com o tráfego (tx / soma = 1,011)
 - [x] Proposta da Fase 1 em Typst (`docs/proposta.typ`), entregue (commit `60450c0`)
 - [x] Decisão de classificação revista: R2 por destino, Intruso por origem no R1 (2026-11-17)
 
@@ -88,7 +88,7 @@ scripts/
   bottleneck.sh            tbf de 10 Mbit/s na saída da eth1 do R4 (gargalo clientes -> Servidor, passo 4a)
   baseline.sh              experiência baseline sem QoS (VM, via vcmd): tbf, VNFs inativas, N repetições do run.sh (passo 6)
   baseline_resumo.py       resumo agregado das repetições (média e desvio por classe e sonda, limites da proposta)
-  cadeia.sh                ativar | desativar | estado da cadeia R1 -> R2 -> R3 (via vcmd; adianta o passo 15)
+  cadeia.sh                ativar | desativar | estado da cadeia R1 -> R2 -> R3 -> R4 (via vcmd; passo 15)
 traffic/                   geração de tráfego e medição de RTT (passos 5 e 5a)
   run.sh                   lançador (VM, via vcmd): servidor, bulk adiantado, VoIP + vídeo + 3 sondas de RTT,
                            ping e intruso opcionais, resumo
@@ -113,13 +113,20 @@ vnfs/                      VNFs da cadeia (passos 11-15)
     policer.sh             estrutura tc e ações ativar | desativar | estado (VM via vcmd ou --local no R3)
     ativar.sh, desativar.sh, estado.sh   atalhos para policer.sh <ação>
     teste.sh               teste isolado (atalho para testes/T14_policer.sh)
+  monitor/                 VNF Monitorização no R4-Monitor (passo 14, iptables de contagem + exporter Prometheus)
+    monitor.sh             ativar | desativar | estado | recolher (VM via vcmd, com o proxy, ou --local no R4)
+    exporter.py            exporter /metrics (servir, no R4), proxy na VM (via vcmd), obter, uma-vez, estado, parar
+    coletor.py             grava /metrics em CSV durante uma experiência (metricas.csv, debito.csv, resumo.txt)
+    ativar.sh, desativar.sh, estado.sh   atalhos para monitor.sh <ação>
+    teste.sh               teste isolado (atalho para testes/T15_monitor.sh)
 analysis/                  análise dos resultados (passo 8; corre fora do CORE)
   analisar.py              JSON do iperf3 + sondas -> CSV tidy e gráficos PNG; --comparar et=pasta ...
   tests/                   gerar_dados.py (dados fictícios com a estrutura real) e test_analisar.py (unittest)
 testes/                    bateria de testes no CORE (passo 8a; ver testes/README.md)
-  correr_todos.sh          corre T01..T14 (ou uma lista) e grava RESUMO.txt
-  T01_..T14_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
-                           baseline, análise, firewall (T12), classificador (T13), policer + cadeia (T14)
+  correr_todos.sh          corre T01..T15 (ou uma lista) e grava RESUMO.txt
+  T01_..T15_*.sh           um teste por script: conectividade, gargalo, servidor, classes, sondas, run.sh,
+                           baseline, análise, firewall (T12), classificador (T13), policer + cadeia (T14),
+                           monitor + cadeia completa (T15)
   lib.sh, util.py          funções comuns e extração de métricas
 experiments/
   connectivity/            resultados de check_connectivity.sh (check_<AAAAMMDD_HHMMSS>.txt), testes iperf3 do
@@ -131,6 +138,8 @@ experiments/
                                           r1/, r2/, ... (uma pasta do run.sh por repetição), resumo.txt,
                                           agregado.json, baseline.log
   <pasta>/analise/                        saída de analysis/analisar.py (CSV e PNG)
+  <pasta do run.sh>/monitor/              séries do R4 com run.sh --monitor (metricas.csv, debito.csv, resumo.txt)
+  monitor/<AAAAMMDD_HHMMSS>/              saída de vnfs/monitor/monitor.sh recolher (mesmos ficheiros)
   comparacoes/<data>_<et1>_vs_<et2>/      saída de analisar.py --comparar
   testes/<AAAAMMDD_HHMMSS>/               resultados da bateria de testes: RESUMO.txt, TXX.txt e TXX/
 docs/
@@ -141,7 +150,7 @@ docs/
 .claude/agents/            agente tp3-executor (Claude Code)
 ```
 
-Pastas previstas, criadas à medida que os passos avançam: `vnfs/monitor/`, `monitoring/` (Docker: Prometheus e Grafana).
+Pasta prevista, criada à medida que os passos avançam: `monitoring/` (Docker: Prometheus e Grafana, passo 14b).
 
 ## Como usar
 
@@ -346,26 +355,59 @@ sudo bash /home/core/qsi/vnfs/policer/ativar.sh --police 6mbit --burst 50k   # o
 sudo bash /home/core/qsi/vnfs/policer/teste.sh                     # teste isolado (= testes/T14_policer.sh)
 ```
 
-No terminal do nó R3-Policer: `bash /home/core/qsi/vnfs/policer/policer.sh ativar --local`. Sem o classificador do R2, tudo chega ao R3 como BE e só a classe 1:30 conta pacotes. Para ligar a cadeia toda de uma vez (firewall, classificador e policer, por esta ordem) e medir:
+No terminal do nó R3-Policer: `bash /home/core/qsi/vnfs/policer/policer.sh ativar --local`. Sem o classificador do R2, tudo chega ao R3 como BE e só a classe 1:30 conta pacotes. Para ligar a cadeia toda de uma vez (firewall, classificador, policer e monitor, por esta ordem) e medir:
 
 ```bash
-sudo bash /home/core/qsi/scripts/cadeia.sh ativar                  # R1 -> R2 -> R3 (--motor scapy para o classificador)
-sudo bash /home/core/qsi/traffic/run.sh -t 30 --etiqueta cadeia    # sonda EF deve ficar em poucos ms, BE bem acima
-sudo bash /home/core/qsi/scripts/cadeia.sh estado                  # estado e contadores das 3 VNFs
-sudo bash /home/core/qsi/scripts/cadeia.sh desativar               # R3 -> R2 -> R1
+sudo bash /home/core/qsi/scripts/cadeia.sh ativar                  # R1 -> R2 -> R3 -> R4 (--motor scapy; --sem-monitor)
+sudo bash /home/core/qsi/traffic/run.sh -t 30 --etiqueta cadeia --monitor   # sonda EF em poucos ms, BE bem acima
+sudo bash /home/core/qsi/scripts/cadeia.sh estado                  # estado e contadores das 4 VNFs (código 0 se todas ativas)
+sudo bash /home/core/qsi/scripts/cadeia.sh desativar               # R4 -> R3 -> R2 -> R1
 ```
 
 O policer também se perde com o Stop da sessão, e o `baseline.sh` recusa correr com ele ativo.
+
+### VNF Monitorização no R4 (passo 14)
+
+O R4 é o último router antes do gargalo. A VNF tem duas partes, as duas dentro do R4:
+
+- **Regras de contagem** na tabela mangle (cadeia `QOS_MON`, ligada à FORWARD por um salto): por interface de saída (eth1 para o Servidor, eth0 para os PCs), DSCP 46 → EF, 34 → AF41, o resto → BE, com alvo `RETURN`. Não alteram os pacotes; mostram que as marcas do R2 chegam ao fim da cadeia.
+- **Exporter Prometheus** (`exporter.py`, só biblioteca padrão) em `0.0.0.0:9100` dentro do R4, em background (pidfile `/tmp/qsi-mon/exporter.pid`).
+
+O Prometheus corre na VM e não chega ao R4 sozinho. O `monitor.sh ativar` (modo VM) arranca por isso um **proxy na VM** em `0.0.0.0:9101`, que vai buscar as métricas ao R4 por `vcmd` a cada pedido e as devolve iguais. A topologia não muda (sem rede de controlo do CORE). O Prometheus do passo 14b faz scrape de `127.0.0.1:9101`.
+
+| Métrica | Labels | Origem |
+|---|---|---|
+| `qos_iface_{bytes,packets,errors,drops}_total` | `iface`, `dir` (rx/tx) | `/proc/net/dev` do R4 |
+| `qos_qdisc_{sent_bytes,sent_packets,dropped,overlimits,requeues}_total`, `qos_qdisc_backlog_{bytes,packets}` | `iface`, `kind`, `handle`, `parent` | `tc -s qdisc` do R4 |
+| `qos_tbf_{sent_bytes,sent_packets,dropped,overlimits}_total`, `qos_tbf_backlog_{bytes,packets}`, `qos_tbf_rate_bits_per_second` | `iface` | tbf do gargalo (raiz da eth1) |
+| `qos_class_{bytes,packets}_total`, `qos_class_rules` | `class` (EF/AF41/BE), `oif` | regras `QOS_MON` (bytes IP, antes do tbf) |
+| `qos_exporter_up`, `qos_exporter_source_up`, `qos_exporter_info`, `qos_exporter_scrapes_total`, `qos_exporter_scrape_duration_seconds`, `qos_exporter_start_time_seconds` | `source`, `node`, `version` | o próprio exporter |
+
+As métricas do R3 (classes htb, police) não estão aqui, porque o exporter corre no R4: ver `vnfs/policer/estado.sh`. Num terminal da VM, fora dos nós:
+
+```bash
+sudo bash /home/core/qsi/vnfs/monitor/ativar.sh                    # regras + exporter + proxy (idempotente; contadores a zero)
+python3 /home/core/qsi/vnfs/monitor/exporter.py obter --url http://127.0.0.1:9101/metrics   # pelo proxy (ou curl)
+sudo vcmd -c /tmp/pycore.<N>/R4-Monitor -- python3 /home/core/qsi/vnfs/monitor/exporter.py obter   # direto no R4
+sudo bash /home/core/qsi/vnfs/monitor/estado.sh                    # regras com contadores, processo, amostra; código 3 se inativa
+sudo bash /home/core/qsi/vnfs/monitor/monitor.sh recolher -t 60    # CSV em experiments/monitor/<data>/ (-i 1, -o DIR)
+sudo bash /home/core/qsi/traffic/run.sh -t 30 --monitor            # séries do R4 em <pasta do run>/monitor/
+sudo bash /home/core/qsi/vnfs/monitor/desativar.sh                 # pára o proxy e o exporter, apaga as regras
+sudo bash /home/core/qsi/vnfs/monitor/teste.sh                     # teste isolado (= testes/T15_monitor.sh)
+```
+
+No terminal do nó R4-Monitor: `bash /home/core/qsi/vnfs/monitor/monitor.sh ativar --local` (sem proxy). O `coletor.py` grava `metricas.csv` (formato longo: `t_s,t_unix,metrica,labels,valor`), `debito.csv` (Mbit/s por classe na eth1, tx da eth1, descartes e fila do tbf em cada intervalo) e `resumo.txt`. O monitor só conta, por isso o `baseline.sh` aceita-o (fica registado como aviso no `meta.txt`). Como as outras VNFs, perde-se com o Stop da sessão; depois de um novo Start, voltar a correr `ativar` (o proxy fica preso à sessão antiga). Se as regras falharem por falta de módulo: `sudo modprobe xt_dscp xt_comment` na VM.
 
 ### Testes no CORE
 
 Com a sessão em Start (~40 s), num terminal da VM fora dos nós:
 
 ```bash
-sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T14 (~12 min)
+sudo bash /home/core/qsi/testes/correr_todos.sh            # T01..T15 (~14 min)
 sudo bash /home/core/qsi/testes/correr_todos.sh T12        # só a firewall do R1 (passo 11)
 sudo bash /home/core/qsi/testes/correr_todos.sh T13        # só o classificador do R2 (passo 12)
 sudo bash /home/core/qsi/testes/correr_todos.sh T14        # só o policer do R3, com a cadeia R1+R2+R3 (passo 13)
+sudo bash /home/core/qsi/testes/correr_todos.sh T15        # só o monitor do R4, com a cadeia completa (passos 14-15)
 sudo bash /home/core/qsi/testes/correr_todos.sh T02 T05    # só alguns
 ```
 

@@ -1,0 +1,12 @@
+== iptables -t mangle -L FORWARD -v -x -n (R4-Monitor)
+  Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+      pkts      bytes target     prot opt in     out     source               destination         
+== iptables -t mangle -L QOS_MON -v -x -n
+  iptables: No chain/target/match by that name.
+== exporter
+  [INFO]  exporter parado (sem processo vivo em /tmp/qsi-mon/exporter.pid)
+== métricas (amostra de /metrics)
+  (sem resposta em 127.0.0.1:9100 dentro do R4-Monitor)
+== proxy na VM
+  [INFO]  proxy parado (sem processo vivo em /tmp/qsi-mon/proxy.pid)
+ESTADO: inativo

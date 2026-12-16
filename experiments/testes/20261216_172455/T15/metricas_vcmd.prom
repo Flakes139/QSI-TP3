@@ -1,0 +1,113 @@
+# HELP qos_iface_bytes_total Bytes por interface do nó (/proc/net/dev, com cabeçalho Ethernet)
+# TYPE qos_iface_bytes_total counter
+qos_iface_bytes_total{dir="rx",iface="eth0"} 17486
+qos_iface_bytes_total{dir="tx",iface="eth0"} 10692
+qos_iface_bytes_total{dir="rx",iface="eth1"} 6986
+qos_iface_bytes_total{dir="tx",iface="eth1"} 8070
+qos_iface_bytes_total{dir="rx",iface="lo"} 57068
+qos_iface_bytes_total{dir="tx",iface="lo"} 57068
+# HELP qos_iface_packets_total Pacotes por interface do nó (/proc/net/dev)
+# TYPE qos_iface_packets_total counter
+qos_iface_packets_total{dir="rx",iface="eth0"} 170
+qos_iface_packets_total{dir="tx",iface="eth0"} 116
+qos_iface_packets_total{dir="rx",iface="eth1"} 67
+qos_iface_packets_total{dir="tx",iface="eth1"} 95
+qos_iface_packets_total{dir="rx",iface="lo"} 117
+qos_iface_packets_total{dir="tx",iface="lo"} 117
+# HELP qos_iface_errors_total Erros por interface do nó (/proc/net/dev)
+# TYPE qos_iface_errors_total counter
+qos_iface_errors_total{dir="rx",iface="eth0"} 0
+qos_iface_errors_total{dir="tx",iface="eth0"} 0
+qos_iface_errors_total{dir="rx",iface="eth1"} 0
+qos_iface_errors_total{dir="tx",iface="eth1"} 0
+qos_iface_errors_total{dir="rx",iface="lo"} 0
+qos_iface_errors_total{dir="tx",iface="lo"} 0
+# HELP qos_iface_drops_total Descartes por interface do nó (/proc/net/dev)
+# TYPE qos_iface_drops_total counter
+qos_iface_drops_total{dir="rx",iface="eth0"} 0
+qos_iface_drops_total{dir="tx",iface="eth0"} 0
+qos_iface_drops_total{dir="rx",iface="eth1"} 0
+qos_iface_drops_total{dir="tx",iface="eth1"} 0
+qos_iface_drops_total{dir="rx",iface="lo"} 0
+qos_iface_drops_total{dir="tx",iface="lo"} 0
+# HELP qos_qdisc_sent_bytes_total Bytes enviados pela qdisc (tc -s qdisc)
+# TYPE qos_qdisc_sent_bytes_total counter
+qos_qdisc_sent_bytes_total{handle="8001:",iface="eth1",kind="tbf",parent="root"} 246
+# HELP qos_qdisc_sent_packets_total Pacotes enviados pela qdisc (tc -s qdisc)
+# TYPE qos_qdisc_sent_packets_total counter
+qos_qdisc_sent_packets_total{handle="8001:",iface="eth1",kind="tbf",parent="root"} 3
+# HELP qos_qdisc_dropped_total Pacotes descartados pela qdisc (tc -s qdisc)
+# TYPE qos_qdisc_dropped_total counter
+qos_qdisc_dropped_total{handle="8001:",iface="eth1",kind="tbf",parent="root"} 0
+# HELP qos_qdisc_overlimits_total Overlimits da qdisc (tc -s qdisc)
+# TYPE qos_qdisc_overlimits_total counter
+qos_qdisc_overlimits_total{handle="8001:",iface="eth1",kind="tbf",parent="root"} 0
+# HELP qos_qdisc_requeues_total Requeues da qdisc (tc -s qdisc)
+# TYPE qos_qdisc_requeues_total counter
+qos_qdisc_requeues_total{handle="8001:",iface="eth1",kind="tbf",parent="root"} 0
+# HELP qos_qdisc_backlog_bytes Bytes em fila na qdisc (tc -s qdisc)
+# TYPE qos_qdisc_backlog_bytes gauge
+qos_qdisc_backlog_bytes{handle="8001:",iface="eth1",kind="tbf",parent="root"} 0
+# HELP qos_qdisc_backlog_packets Pacotes em fila na qdisc (tc -s qdisc)
+# TYPE qos_qdisc_backlog_packets gauge
+qos_qdisc_backlog_packets{handle="8001:",iface="eth1",kind="tbf",parent="root"} 0
+# HELP qos_tbf_sent_bytes_total Bytes enviados pelo tbf do gargalo (raiz)
+# TYPE qos_tbf_sent_bytes_total counter
+qos_tbf_sent_bytes_total{iface="eth1"} 246
+# HELP qos_tbf_sent_packets_total Pacotes enviados pelo tbf do gargalo
+# TYPE qos_tbf_sent_packets_total counter
+qos_tbf_sent_packets_total{iface="eth1"} 3
+# HELP qos_tbf_dropped_total Pacotes descartados pelo tbf do gargalo
+# TYPE qos_tbf_dropped_total counter
+qos_tbf_dropped_total{iface="eth1"} 0
+# HELP qos_tbf_overlimits_total Overlimits do tbf do gargalo
+# TYPE qos_tbf_overlimits_total counter
+qos_tbf_overlimits_total{iface="eth1"} 0
+# HELP qos_tbf_backlog_bytes Bytes em fila no tbf do gargalo
+# TYPE qos_tbf_backlog_bytes gauge
+qos_tbf_backlog_bytes{iface="eth1"} 0
+# HELP qos_tbf_backlog_packets Pacotes em fila no tbf do gargalo
+# TYPE qos_tbf_backlog_packets gauge
+qos_tbf_backlog_packets{iface="eth1"} 0
+# HELP qos_tbf_rate_bits_per_second Taxa configurada do tbf do gargalo
+# TYPE qos_tbf_rate_bits_per_second gauge
+qos_tbf_rate_bits_per_second{iface="eth1"} 10000000.0
+# HELP qos_class_bytes_total Bytes IP por classe DSCP encaminhados pelo nó, por interface de saída (regras de contagem QOS_MON)
+# TYPE qos_class_bytes_total counter
+qos_class_bytes_total{class="EF",oif="eth1"} 0
+qos_class_bytes_total{class="AF41",oif="eth1"} 0
+qos_class_bytes_total{class="BE",oif="eth1"} 0
+qos_class_bytes_total{class="EF",oif="eth0"} 0
+qos_class_bytes_total{class="AF41",oif="eth0"} 0
+qos_class_bytes_total{class="BE",oif="eth0"} 0
+# HELP qos_class_packets_total Pacotes por classe DSCP encaminhados pelo nó, por interface de saída (regras de contagem QOS_MON)
+# TYPE qos_class_packets_total counter
+qos_class_packets_total{class="EF",oif="eth1"} 0
+qos_class_packets_total{class="AF41",oif="eth1"} 0
+qos_class_packets_total{class="BE",oif="eth1"} 0
+qos_class_packets_total{class="EF",oif="eth0"} 0
+qos_class_packets_total{class="AF41",oif="eth0"} 0
+qos_class_packets_total{class="BE",oif="eth0"} 0
+# HELP qos_class_rules Regras de contagem encontradas na cadeia QOS_MON
+# TYPE qos_class_rules gauge
+qos_class_rules 6
+# HELP qos_exporter_source_up 1 se a fonte foi lida sem erro
+# TYPE qos_exporter_source_up gauge
+qos_exporter_source_up{source="proc_net_dev"} 1
+qos_exporter_source_up{source="tc"} 1
+qos_exporter_source_up{source="iptables"} 1
+# HELP qos_exporter_info Informação do exporter
+# TYPE qos_exporter_info gauge
+qos_exporter_info{node="R4-Monitor",version="1"} 1
+# HELP qos_exporter_start_time_seconds Hora de arranque do exporter (epoch)
+# TYPE qos_exporter_start_time_seconds gauge
+qos_exporter_start_time_seconds 1797441900.469
+# HELP qos_exporter_scrapes_total Pedidos de métricas servidos
+# TYPE qos_exporter_scrapes_total counter
+qos_exporter_scrapes_total 6
+# HELP qos_exporter_scrape_duration_seconds Tempo da recolha deste pedido
+# TYPE qos_exporter_scrape_duration_seconds gauge
+qos_exporter_scrape_duration_seconds 0.012395
+# HELP qos_exporter_up 1 se o exporter está a responder
+# TYPE qos_exporter_up gauge
+qos_exporter_up 1

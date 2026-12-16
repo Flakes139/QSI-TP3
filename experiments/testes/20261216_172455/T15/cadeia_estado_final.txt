@@ -1,0 +1,79 @@
+################ firewall
+Modo VM — sessão: /tmp/pycore.35083 — nó: R1-Firewall — ação: estado
+Data: 2026-12-16 17:25:44
+
+iptables -S FORWARD (R1-Firewall):
+  -P FORWARD ACCEPT
+
+cadeia QOS_FW: não existe
+
+cadeia QOS_FW_INTRUSO: não existe
+
+cadeia QOS_FW_SERV: não existe
+
+rp_filter: all=0 default=0 eth0=0 eth1=0
+LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+
+ESTADO: inativa (sem cadeias QOS_FW QOS_FW_INTRUSO QOS_FW_SERV)
+################ classificador
+Regra (iptables -t mangle -L FORWARD -v -n):
+  Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+      pkts      bytes target     prot opt in     out     source               destination         
+Fila NFQUEUE (fila, portid, em espera, modo, alcance, descartados, ...):
+Estatísticas (/tmp/qsi-cls/R2-Classifier.json):
+  {
+   "estado": "parado",
+   "motor": "bytes",
+   "pid": 91,
+   "atualizado": "2026-12-16 17:25:42",
+   "pacotes_total": 24610,
+   "classes": {
+    "EF": {
+     "pacotes": 1964,
+     "remarcados": 1964
+    },
+    "AF41": {
+     "pacotes": 10817,
+     "remarcados": 10817
+    },
+    "BE": {
+     "pacotes": 11829,
+     "remarcados": 0
+    }
+   },
+   "erros": 0,
+   "tempo_processamento_us": {
+    "media": 57.6,
+    "p50": 35.5,
+    "p95": 176.5,
+    "max": 5916.6
+   }
+  }ESTADO: inativa
+################ policer
+== tc -s qdisc show dev eth1 (R3-Policer)
+  qdisc noqueue 0: root refcnt 2 
+   Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+   backlog 0b 0p requeues 0
+== tc -s class show dev eth1
+== tc -s filter show dev eth1
+== Resumo por classe
+ESTADO: inativo
+################ monitor
+== iptables -t mangle -L FORWARD -v -x -n (R4-Monitor)
+  Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+      pkts      bytes target     prot opt in     out     source               destination         
+== iptables -t mangle -L QOS_MON -v -x -n
+  iptables: No chain/target/match by that name.
+== exporter
+  [INFO]  exporter parado (sem processo vivo em /tmp/qsi-mon/exporter.pid)
+== métricas (amostra de /metrics)
+  (sem resposta em 127.0.0.1:9100 dentro do R4-Monitor)
+== proxy na VM
+  [INFO]  proxy parado (sem processo vivo em /tmp/qsi-mon/proxy.pid)
+ESTADO: inativo
+
+== Resumo da cadeia
+   firewall: inativa
+   classificador: inativa
+   policer: inativa
+   monitor: inativa

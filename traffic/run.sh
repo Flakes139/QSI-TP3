@@ -17,6 +17,10 @@
 #        PC-VoIP  -> 5211/udp (EF)   PC-Video -> 5212/udp (AF41)   PC-Bulk -> 5213/udp (BE)
 #      PC-VoIP     ping          (só com --ping; diagnóstico: o ICMP é BE no R2)
 #   4) opcional (--intruso): PC-Intruso intruso.sh, INTRUSO_ATRASO s depois do passo 3
+#   opcional (--monitor): grava as métricas do exporter do R4 (passo 14) em
+#      CSV durante toda a experiência (vnfs/monitor/coletor.py, via vcmd), em
+#      monitor/ (metricas.csv, debito.csv, resumo.txt); precisa do monitor
+#      ativo (vnfs/monitor/ativar.sh ou scripts/cadeia.sh ativar), senão só avisa
 #   5) resumo por classe (débito, jitter, perda, retransmissões) e por sonda
 #      (RTT p50/p95, jitter, perda)
 #
@@ -35,6 +39,7 @@
 #   sudo bash /home/core/qsi/traffic/run.sh -t 60               # 60 s
 #   sudo bash /home/core/qsi/traffic/run.sh --so voip,bulk      # só algumas classes
 #   sudo bash /home/core/qsi/traffic/run.sh --intruso           # mais as tentativas do intruso
+#   sudo bash /home/core/qsi/traffic/run.sh --monitor           # mais as séries do R4 em CSV (passo 14)
 #   sudo bash /home/core/qsi/traffic/run.sh --sem-sondas --ping # ping em vez das sondas
 #   sudo bash /home/core/qsi/traffic/run.sh --etiqueta baseline # sufixo na pasta de resultados
 #   sudo bash /home/core/qsi/traffic/run.sh --sessao /tmp/pycore.1
@@ -49,6 +54,9 @@
 #   --sem-sondas         não lança as sondas de RTT (nem o eco no Servidor)
 #   --ping               lança também o ping do PC-VoIP (diagnóstico, BE)
 #   --intruso            corre também traffic/intruso.sh no PC-Intruso
+#   --monitor            grava as métricas do R4 em monitor/ (débito por classe DSCP,
+#                        tx da eth1, descartes e fila do tbf), de MONITOR_INTERVALO em
+#                        MONITOR_INTERVALO s; sem o monitor ativo, só avisa
 #   --etiqueta NOME      acrescenta _NOME ao nome da pasta de resultados
 #   --saida DIR          grava os resultados em DIR (criada se não existir) em vez de
 #                        experiments/traffic/<AAAAMMDD_HHMMSS>[_ETIQUETA]/; a etiqueta
@@ -71,6 +79,7 @@ VOIP_PORT=5201;  VOIP_RATE="100K"; VOIP_LEN=160      # UDP -> EF no R2
 VIDEO_PORT=5202; VIDEO_RATE="5M";  VIDEO_LEN=1200    # UDP -> AF41 no R2
 BULK_PORT=5203;  BULK_RATE=0                         # TCP -> BE no R2 (0 = sem limite)
 PING_INTERVALO=0.2                # s entre pings (o R1 aceita até 10/s, passo 11)
+MONITOR_INTERVALO=1               # s entre amostras do monitor do R4 (--monitor, passo 14)
 # Sondas de RTT (passo 5a): classe -> porta UDP do eco no Servidor e nó de origem
 SONDAS=(ef af41 be)
 declare -A SONDA_PORTA=([ef]=5211 [af41]=5212 [be]=5213)
@@ -87,6 +96,8 @@ CLASSES_VALIDAS=(voip video bulk ping)   # 'ping' aceite por compatibilidade (= 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_BASE="$REPO_ROOT/experiments/traffic"
+MON_EXPORTER="$REPO_ROOT/vnfs/monitor/exporter.py"
+MON_COLETOR="$REPO_ROOT/vnfs/monitor/coletor.py"
 
 SEL_TXT="voip,video,bulk"
 INTRUSO=0
@@ -95,6 +106,9 @@ PING=0
 ETIQUETA=""
 SESS=""
 SAIDA=""
+MONITOR=0
+MON_PID=""
+MON_ESTADO="não (usar --monitor)"
 
 usage() { awk 'NR>2 && /^# =+$/ {exit} NR>2 {sub(/^# ?/, ""); print}' "$0"; }
 
@@ -103,6 +117,7 @@ while [ $# -gt 0 ]; do
     -t|--duracao) DURACAO="${2:?falta a duração}"; shift 2 ;;
     --so)         SEL_TXT="${2:?falta a lista de classes}"; shift 2 ;;
     --intruso)    INTRUSO=1; shift ;;
+    --monitor)    MONITOR=1; shift ;;
     --sem-sondas) COM_SONDAS=0; shift ;;
     --ping)       PING=1; shift ;;
     --etiqueta)   ETIQUETA="${2:?falta a etiqueta}"; shift 2 ;;
@@ -149,6 +164,7 @@ fi
 sel video && NEEDED+=("$NO_VIDEO")
 sel bulk  && NEEDED+=("$NO_BULK")
 [ "$INTRUSO" -eq 1 ] && NEEDED+=("$NO_INTRUSO")
+[ "$MONITOR" -eq 1 ] && NEEDED+=("$NO_GARGALO")
 for n in "${NEEDED[@]}"; do
   [ -S "$SESS/$n" ] || { echo "Nó $n não encontrado na sessão ($SESS/$n)." >&2; exit 2; }
 done
@@ -181,6 +197,7 @@ cleanup() {
   local p n
   echo; echo "Interrompido: a parar os clientes..." >&2
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  [ -n "$MON_PID" ] && kill -TERM "$MON_PID" 2>/dev/null || true
   for n in "$NO_VOIP" "$NO_VIDEO" "$NO_BULK" "$NO_INTRUSO"; do
     [ -S "$SESS/$n" ] && no "$n" pkill -f "iperf3 -c" 2>/dev/null || true
     [ -S "$SESS/$n" ] && no "$n" pkill -f "rtt_probe\.py cliente" 2>/dev/null || true
@@ -202,6 +219,18 @@ else
 fi
 
 BULK_T=$((BULK_AVANCO + DURACAO + BULK_FOLGA))
+
+# Monitor do R4 (--monitor): o exporter tem de responder
+if [ "$MONITOR" -eq 1 ]; then
+  MON_TXT="$(no "$NO_GARGALO" python3 "$MON_EXPORTER" obter </dev/null 2>/dev/null || true)"
+  if grep -q '^qos_exporter_up 1' <<<"$MON_TXT"; then
+    MON_ESTADO="sim (exporter do $NO_GARGALO, amostras de $MONITOR_INTERVALO s em monitor/)"
+  else
+    MON_ESTADO="pedido, mas o exporter do $NO_GARGALO não responde (sem séries)"
+    MONITOR=0
+    echo "[AVISO] --monitor: o exporter do $NO_GARGALO não responde; ativar antes: sudo bash $REPO_ROOT/vnfs/monitor/ativar.sh" >&2
+  fi
+fi
 PING_N=$(awk -v d="$DURACAO" -v i="$PING_INTERVALO" 'BEGIN{printf "%d", int(d/i + 0.5)}')
 
 {
@@ -228,6 +257,7 @@ PING_N=$(awk -v d="$DURACAO" -v i="$PING_INTERVALO" 'BEGIN{printf "%d", int(d/i 
     echo "Ping:           não (usar --ping)"
   fi
   echo "tbf gargalo:    $TBF_ESTADO"
+  echo "Monitor R4:     $MON_ESTADO"
   echo "tc qdisc show dev $IF_GARGALO ($NO_GARGALO):"
   sed 's/^/  /' <<<"${QDISC:-(vazio)}"
 } > "$OUT/meta.txt"
@@ -248,6 +278,14 @@ if ! no "$NO_SERVIDOR" bash "$SCRIPT_DIR/servidor.sh" "${SRV_ARGS[@]+"${SRV_ARGS
   fix_owner; exit 1
 fi
 sleep 1
+
+if [ "$MONITOR" -eq 1 ]; then
+  MON_T=$((DURACAO + 3))
+  sel bulk && MON_T=$((BULK_T + 3))
+  echo "   monitor: séries do $NO_GARGALO em $OUT/monitor/ (parado no fim da medição)"
+  python3 "$MON_COLETOR" --vcmd "$SESS" --no "$NO_GARGALO" -t "$MON_T" -i "$MONITOR_INTERVALO"      -o "$OUT/monitor" </dev/null >"$OUT/monitor.log" 2>&1 &
+  MON_PID=$!
+fi
 
 if sel bulk; then
   echo "2) Bulk a enviar ($BULK_T s; as outras classes começam daqui a $BULK_AVANCO s)..."
@@ -299,6 +337,12 @@ N_ERR=0
 for k in "${!PIDS[@]}"; do
   if wait "${PIDS[$k]}"; then RC[$k]=0; else RC[$k]=$?; N_ERR=$((N_ERR + 1)); fi
 done
+if [ -n "$MON_PID" ]; then
+  # o coletor grava à medida; o SIGTERM só fecha os ficheiros e escreve o resumo
+  kill -TERM "$MON_PID" 2>/dev/null || true
+  wait "$MON_PID" 2>/dev/null || echo "[AVISO] o coletor do monitor terminou com erro (ver $OUT/monitor.log)" >&2
+  MON_PID=""
+fi
 trap - INT TERM
 
 # ------------------------------- Resumo -------------------------------------
@@ -371,6 +415,13 @@ PY
   fi
   if [ "$INTRUSO" -eq 1 ]; then
     echo "intruso $(grep -E '^=== Resumo' "$OUT/intruso.txt" || echo 'sem resumo (ver intruso.txt)')"
+  fi
+  if [ "$MONITOR" -eq 1 ]; then
+    if [ -f "$OUT/monitor/resumo.txt" ]; then
+      grep -E '^(Amostras|Média|tbf)' "$OUT/monitor/resumo.txt" | sed 's/^/monitor R4 /'
+    else
+      echo "monitor R4 sem resumo (ver monitor.log)"
+    fi
   fi
 }
 

@@ -1,0 +1,136 @@
+===== T15 — VNF Monitorização no R4-Monitor e cadeia completa =====
+Data:        2026-12-16 17:24:55
+Repositório: /home/core/qsi (commit 00cbb23)
+Resultados:  /home/core/qsi/experiments/testes/20261216_172455/T15
+Sessão:      /tmp/pycore.35083
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 0) Estado inicial (sem monitor) (17:24:57)
+[INFO]  R4-Monitor mangle: 0 regra(s) antes de ativar
+
+--- 1) ativar 2 vezes (idempotente) (17:24:58)
+  [OK] monitor ativo no R4-Monitor: 6 regras de contagem em mangle/QOS_MON (eth1 eth0); exporter PID 126 em http://0.0.0.0:9100/metrics (dentro do nó)
+  [OK] proxy na VM em http://127.0.0.1:9101/metrics (Prometheus do passo 14b: target 127.0.0.1:9101)
+[OK]    1.º ativar com código 0 (foi 0)
+[OK]    2.º ativar com código 0 (foi 0)
+[OK]    mangle do R4 igual depois do 1.º e do 2.º ativar
+[OK]    saltos FORWARD -> QOS_MON = 1 (aceite: 1 a 1)
+[OK]    regras de contagem em QOS_MON = 6 (aceite: 6 a 6)
+[OK]    regras de contagem com alvo RETURN = 6 (aceite: 6 a 6)
+[OK]    processos do exporter (servir) = 1 (aceite: 1 a 1)
+[OK]    processos do proxy na VM = 1 (aceite: 1 a 1)
+[OK]    estado com código 0 (ativo) (foi 0)
+
+--- 2) /metrics via vcmd no R4-Monitor (17:25:01)
+[OK]    exporter.py obter no R4-Monitor com código 0 (foi 0)
+[OK]    qos_exporter_up = 1 (aceite: 1 a 1)
+[OK]    linhas # HELP = 27 (aceite: >= 15)
+[OK]    linhas # TYPE = 27 (aceite: >= 15)
+[OK]    métricas sem # TYPE = 0 (aceite: 0 a 0)
+[OK]    linhas inválidas = 0 (aceite: 0 a 0)
+[OK]    fontes lidas (proc_net_dev, tc, iptables) = 3 (aceite: 3 a 3)
+[OK]    qos_class_rules = 6 (aceite: 6 a 6)
+[OK]    qos_iface_bytes_total{iface=eth1,dir=tx} presente
+[OK]    qos_tbf_sent_bytes_total{iface=eth1} presente (tbf do gargalo)
+[OK]    qos_class_bytes_total{class=EF|AF41|BE,oif=eth1} presentes
+[INFO]  59 amostras, 27 famílias
+
+--- 3) Caminho da VM: proxy em 127.0.0.1:9101 (17:25:02)
+[OK]    GET http://127.0.0.1:9101/metrics com código 0 (foi 0)
+[OK]    proxy: qos_exporter_up = 1 (aceite: 1 a 1)
+[OK]    proxy: as mesmas séries que pelo vcmd (59)
+[OK]    proxy: tx da eth1 não desce (vcmd 8070, proxy 8070)
+
+--- 4) Cadeia completa R1 -> R2 -> R3 -> R4 e run.sh -t 20 --monitor (17:25:02)
+  == firewall: ativar
+     Modo VM — sessão: /tmp/pycore.35083 — nó: R1-Firewall — ação: ativar
+     LOG: nf_log_all_netns=0 na VM, as mensagens FW-* não aparecem no dmesg (os contadores contam na mesma); para as ver: --log-host
+     [OK] FORWARD com 1 salto para QOS_FW
+     [OK] o salto para QOS_FW é a 1.ª regra da FORWARD
+     [OK] cadeia QOS_FW com 8 regras
+     [OK] cadeia QOS_FW_INTRUSO com 8 regras
+     [OK] cadeia QOS_FW_SERV com 9 regras
+     [OK] firewall ativa em R1-Firewall: PCs legítimos só para 10.0.2.10 (5201-5203, sondas 5211-5213/udp, ping 10/s); intruso 10.0.1.13 bloqueado
+  == classificador: ativar
+     [OK] classificador ativo no R2-Classifier (motor bytes, PID 91); estatísticas em /tmp/qsi-cls/R2-Classifier.json
+  == policer: ativar
+     [OK] policer/escalonador ativo no R3-Policer eth1: htb 9500kbit; EF 1mbit prio 0; AF41 police 5300kbit burst 30k; BE 3200kbit (pfifo)
+  == monitor: ativar
+     [OK] monitor ativo no R4-Monitor: 6 regras de contagem em mangle/QOS_MON (eth1 eth0); exporter PID 217 em http://0.0.0.0:9100/metrics (dentro do nó)
+     [OK] proxy na VM em http://127.0.0.1:9101/metrics (Prometheus do passo 14b: target 127.0.0.1:9101)
+  [OK] cadeia ativa: firewall -> classificador -> policer -> monitor
+  == Resumo da cadeia
+     firewall: ativa
+     classificador: ativa
+     policer: ativa
+     monitor: ativa
+[OK]    cadeia.sh estado com código 0 (as 4 VNFs ativas) (foi 0)
+[OK]    VNFs ativas no resumo da cadeia = 4 (aceite: 4 a 4)
+  ===== Resumo (20261216_172505, T15_cadeia) — tbf do gargalo: OK =====
+  voip   UDP    0.100 Mbit/s  jitter   0.196 ms  perda 0/1563 (0.00 %)
+  video  UDP    4.998 Mbit/s  jitter   3.922 ms  perda 0/10416 (0.00 %)
+  bulk   TCP  enviado    4.90 Mbit/s  recebido    4.83 Mbit/s  retransmissões 32
+  sonda ef   5211/udp (PC-VoIP)  RTT p50   0.418 ms  p95   1.951 ms  jitter   0.615 ms  perda 0/400 (0.0 %)
+  sonda af41 5212/udp (PC-Video)  RTT p50   0.577 ms  p95  29.775 ms  jitter   3.466 ms  perda 0/400 (0.0 %)
+  sonda be   5213/udp (PC-Bulk)  RTT p50  77.660 ms  p95 105.572 ms  jitter   6.379 ms  perda 6/400 (1.5 %)
+  monitor R4 Amostras:    28 com sucesso, 0 falhadas (intervalo 1.0 s)
+  monitor R4 Média eth1:  EF 0.098, AF41 3.795, BE 5.029 Mbit/s (bytes IP por classe DSCP)
+  monitor R4 Média eth1 tx: 9.022 Mbit/s (/proc/net/dev)
+  monitor R4 tbf eth1:    0 descarte(s) no período
+  
+  Resultados completos em /home/core/qsi/experiments/testes/20261216_172455/T15/run
+[OK]    run.sh --monitor com código 0 (foi 0)
+[OK]    AF41: bytes na eth1 do R4 durante o run (esperado ~12828466) = 12827680 (aceite: 10262772 a 15394159)
+[OK]    EF: bytes na eth1 do R4 durante o run (esperado ~330550) = 330676 (aceite: 231384 a 495825)
+[OK]    BE: bytes na eth1 do R4 durante o run = 17054901 (aceite: >= 1000000)
+[OK]    tx da eth1 (/proc/net/dev) / soma das classes (30558705 / 30213257 bytes) = 1.0114 (aceite: 0.85 a 1.15)
+[INFO]  com o cabeçalho Ethernet (14 B x 24572 pacotes) a soma das classes daria 30557265 bytes; descartes no tbf: 0
+[INFO]  débito médio por classe: EF 0.132, AF41 5.131 Mbit/s em 20 s (BE inclui o bulk adiantado e a folga)
+[OK]    run.sh --monitor gravou run/monitor/metricas.csv, debito.csv e resumo.txt
+[OK]    run/monitor/debito.csv: intervalos = 27 (aceite: >= 10)
+  Coletor (passo 14): vcmd /tmp/pycore.35083/R4-Monitor
+  Início:      2026-12-16 17:25:07
+  Amostras:    28 com sucesso, 0 falhadas (intervalo 1.0 s)
+  Período:     27.0 s
+  Média eth1:  EF 0.098, AF41 3.795, BE 5.029 Mbit/s (bytes IP por classe DSCP)
+  Média eth1 tx: 9.022 Mbit/s (/proc/net/dev)
+  tbf eth1:    0 descarte(s) no período
+
+--- 5) monitor.sh recolher -t 5 (17:25:35)
+[OK]    recolher com código 0 (foi 0)
+[OK]    recolha/debito.csv: intervalos = 4 (aceite: >= 3)
+[OK]    recolha/metricas.csv: linhas = 295 (aceite: >= 50)
+
+--- 6) desativar (cadeia e monitor outra vez) e reposição (17:25:40)
+  == monitor: desativar
+     [OK] monitor desativado no R4-Monitor (sem exporter, sem QOS_MON)
+  == policer: desativar
+     [OK] policer/escalonador removido do R3-Policer eth1
+     tc qdisc show dev eth1 (R3-Policer):
+       qdisc noqueue 0: root refcnt 2 
+  == classificador: desativar
+     [OK] classificador desativado no R2-Classifier
+  == firewall: desativar
+     Modo VM — sessão: /tmp/pycore.35083 — nó: R1-Firewall — ação: desativar
+     [OK] firewall desativada em R1-Firewall (1 salto(s) removido(s) da FORWARD, cadeias QOS_FW QOS_FW_INTRUSO QOS_FW_SERV apagadas)
+     iptables -S FORWARD (R1-Firewall):
+       -P FORWARD ACCEPT
+  [OK] cadeia desativada
+[OK]    cadeia.sh desativar com código 0 (foi 0)
+[OK]    2.º desativar do monitor com código 0 (foi 0)
+[OK]    sem cadeia QOS_MON nem salto na mangle do R4
+[OK]    processos do exporter = 0 (aceite: 0 a 0)
+[OK]    processos do proxy = 0 (aceite: 0 a 0)
+[OK]    estado com código 3 (inativo) (foi 3)
+[OK]    /metrics sem resposta via vcmd
+[OK]    /metrics sem resposta no proxy
+[OK]    VNFs ativas no fim = 0 (aceite: 0 a 0)
+
+--- Limpeza
+  bash '/home/core/qsi/vnfs/monitor/monitor.sh' desativar --sessao '/tmp/pycore.35083'
+  bash '/home/core/qsi/scripts/cadeia.sh' desativar --sessao '/tmp/pycore.35083'
+
+RESULTADO T15: PASSOU
+Output: /home/core/qsi/experiments/testes/20261216_172455/T15.txt

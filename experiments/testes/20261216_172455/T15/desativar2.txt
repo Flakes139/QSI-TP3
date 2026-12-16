@@ -1,0 +1,1 @@
+[OK] monitor desativado no R4-Monitor (sem exporter, sem QOS_MON)

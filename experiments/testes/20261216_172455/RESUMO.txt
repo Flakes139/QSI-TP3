@@ -1,0 +1,11 @@
+===== Resumo da bateria de testes (20261216_172455) =====
+Repositório: /home/core/qsi (commit 00cbb23)
+Sessão:      /tmp/pycore.35083
+Duração:     51 s
+
+Teste                    Resultado           Tempo
+------------------------ ------------------ ------
+T15_monitor              PASSOU                51s
+
+RESULTADO T15: PASSOU
+Total: 1 passaram, 0 falharam, 0 com erro de ambiente

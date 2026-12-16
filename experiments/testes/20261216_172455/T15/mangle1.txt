@@ -1,0 +1,13 @@
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-N QOS_MON
+-A FORWARD -m comment --comment mon-salto -j QOS_MON
+-A QOS_MON -o eth1 -m dscp --dscp 0x2e -m comment --comment mon-eth1-EF -j RETURN
+-A QOS_MON -o eth1 -m dscp --dscp 0x22 -m comment --comment mon-eth1-AF41 -j RETURN
+-A QOS_MON -o eth1 -m comment --comment mon-eth1-BE -j RETURN
+-A QOS_MON -o eth0 -m dscp --dscp 0x2e -m comment --comment mon-eth0-EF -j RETURN
+-A QOS_MON -o eth0 -m dscp --dscp 0x22 -m comment --comment mon-eth0-AF41 -j RETURN
+-A QOS_MON -o eth0 -m comment --comment mon-eth0-BE -j RETURN

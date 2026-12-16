@@ -1,31 +1,34 @@
 #!/usr/bin/env bash
 # =============================================================================
-# cadeia.sh — Liga / desliga a cadeia de VNFs R1 -> R2 -> R3 (adianta o passo 15)
+# cadeia.sh — Liga / desliga a cadeia de VNFs R1 -> R2 -> R3 -> R4 (passo 15)
 #
 # Corre num terminal da VM, FORA dos nós, com a sessão CORE em Start (~40 s,
 # OSPF). Chama os scripts de cada VNF em modo VM (vcmd):
 #   R1-Firewall    vnfs/firewall/firewall.sh   (passo 11)
 #   R2-Classifier  vnfs/classifier/classifier.sh (passo 12)
 #   R3-Policer     vnfs/policer/policer.sh      (passo 13)
-# A monitorização do R4 (passo 14) ainda não existe e fica de fora.
+#   R4-Monitor     vnfs/monitor/monitor.sh      (passo 14; arranca também o
+#                  proxy das métricas na VM, porta 9101)
 #
-#   ativar     por ordem R1, R2, R3 (cada script é idempotente); pára no
+#   ativar     por ordem R1, R2, R3, R4 (cada script é idempotente); pára no
 #              primeiro que falhar e desativa os que já tinha ativado
-#   desativar  pela ordem inversa R3, R2, R1; continua mesmo que um falhe
+#   desativar  pela ordem inversa R4, R3, R2, R1; continua mesmo que um falhe
 #   estado     estado de cada VNF (com contadores); resumo no fim
 #
 # Como se executa:
 #   sudo bash /home/core/qsi/scripts/cadeia.sh ativar
 #   sudo bash /home/core/qsi/scripts/cadeia.sh ativar --motor scapy   # motor do classificador
+#   sudo bash /home/core/qsi/scripts/cadeia.sh ativar --sem-monitor   # só R1 -> R2 -> R3
 #   sudo bash /home/core/qsi/scripts/cadeia.sh estado
 #   sudo bash /home/core/qsi/scripts/cadeia.sh desativar
 #
 # Opções:
 #   --sessao DIR     sessão CORE (omissão: o /tmp/pycore.* mais recente)
 #   --motor M        motor do classificador do R2: bytes (omissão) ou scapy
+#   --sem-monitor    deixa o monitor do R4 de fora (cadeia R1 -> R2 -> R3)
 #   -h | --help      esta ajuda
 #
-# Código de saída: 0 sucesso (estado: as 3 ativas), 1 alguma falhou (estado:
+# Código de saída: 0 sucesso (estado: as 4 ativas), 1 alguma falhou (estado:
 # alguma inativa ou incompleta), 2 erro de utilização ou de ambiente.
 # =============================================================================
 set -euo pipefail
@@ -36,7 +39,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ordem da cadeia: nome | script
 VNFS=("firewall|$REPO_ROOT/vnfs/firewall/firewall.sh"
       "classificador|$REPO_ROOT/vnfs/classifier/classifier.sh"
-      "policer|$REPO_ROOT/vnfs/policer/policer.sh")
+      "policer|$REPO_ROOT/vnfs/policer/policer.sh"
+      "monitor|$REPO_ROOT/vnfs/monitor/monitor.sh")
 MOTOR="bytes"
 # ----------------------------------------------------------------------------
 
@@ -47,6 +51,7 @@ while [ $# -gt 0 ]; do
     ativar|desativar|estado) ACAO="$1"; shift ;;
     --sessao) SESS_ARGS=(--sessao "${2:?falta o diretório da sessão}"); shift 2 ;;
     --motor)  MOTOR="${2:?falta o motor}"; shift 2 ;;
+    --sem-monitor) unset 'VNFS[3]'; VNFS=("${VNFS[@]}"); shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Opção desconhecida: $1 (ver --help)" >&2; exit 2 ;;
   esac
@@ -77,7 +82,8 @@ case "$ACAO" in
       fi
       FEITAS+=("$v")
     done
-    echo "[OK] cadeia ativa: firewall (R1) -> classificador (R2) -> policer (R3)"
+    NOMES=(); for v in "${VNFS[@]}"; do NOMES+=("${v%%|*}"); done
+    echo "[OK] cadeia ativa: $(printf '%s -> ' "${NOMES[@]}" | sed 's/ -> $//')"
     ;;
   desativar)
     N=0
