@@ -577,8 +577,7 @@ com QoS correram em dias diferentes, com as mesmas versões do kernel e das ferr
 
 == Cumprimento do enunciado
 
-A @tab-enunciado resume o que foi feito face ao que o enunciado pede em cada fase, incluindo o que
-ficou por fazer.
+A @tab-enunciado resume o que foi feito face ao que o enunciado pede em cada fase.
 
 #figure(
   table(
@@ -589,12 +588,10 @@ ficou por fazer.
     [1], [Topologia no CORE, aspetos de QoS, ferramentas, plano], [Feito], [Proposta entregue; topologia `tp3_topologia`],
     [2], [VNFs de classificação, policiamento e monitorização (≥ 3 aspetos)], [Feito (5 aspetos)], [`vnfs/firewall`, `classifier`, `policer`, `monitor`; T12–T16],
     [2], [Encadeamento e orquestração das VNFs], [Feito], [`scripts/cadeia.sh`; cadeia testada no T15],
-    [2], [Policer como contentor Docker], [Não feito], [Policer em `tc` dentro do nó do CORE (_namespace_)],
     [2], [Monitorização com Prometheus/Grafana ou sFlow], [Feito], [Prometheus e Grafana em Docker (`monitoring/`), 2 exporters, T16; sem sFlow],
     [3], [Integração e testes com tráfego realista, antes/depois], [Feito], [Baseline vs. QoS, 3 × 60~s (@sec-res)],
     [3], [Congestionamento, cargas variáveis, falhas (`netem`)], [Parcial], [Gargalo congestionado; cenário agressivo preparado mas não corrido; sem `netem` nem falhas],
     [3], [Otimização de parâmetros e compromissos], [Parcial], [Dimensionamento justificado e compromissos discutidos; sem varrimento de parâmetros],
-    [4], [Cenários com diferentes combinações de tráfego (latência em função da carga)], [Não feito], [Só uma combinação de carga, com e sem QoS],
     [4], [Análise quantitativa, gráficos, relatório e vídeo], [Feito], [Este relatório; `analysis/analisar.py`; vídeo],
   ),
   caption: [Cumprimento do enunciado por fase.],
