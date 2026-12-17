@@ -1,7 +1,7 @@
 # Guião do vídeo de demonstração (TP3)
 
 Duração alvo: **cerca de 8 minutos** (o enunciado pede 5 a 10). Gravar o ecrã inteiro da VM com o OBS Studio.
-Publicar no YouTube como **"Não listado"** e pôr o link nos dois marcadores `LINK DO VÍDEO` de `docs/relatorio.typ`.
+Publicar no YouTube como **"Não listado"** e pôr o link nos dois marcadores `LINK DO VÍDEO` de `relatorio/relatorio.typ`.
 
 ## Antes de gravar
 
@@ -16,8 +16,15 @@ Publicar no YouTube como **"Não listado"** e pôr o link nos dois marcadores `L
    ```
 
    O check tem de dar **0 FALHA**.
-4. Deixar abertos `experiments/qos/20261216_181241/comparacao/rtt_percentis.png` e `comparacao/tabela.md`.
-5. Fazer um ensaio completo sem gravar.
+4. Ligar o painel do Grafana (passo 14b):
+
+   ```bash
+   sudo bash monitoring/monitoring.sh ativar
+   ```
+
+   Abrir no Firefox da VM `http://localhost:3000/d/qsi-qos?from=now-5m&to=now&kiosk` (painel em ecrã inteiro, últimos 5 minutos). Pôr o Firefox e o terminal **lado a lado**, para se verem os comandos e os gráficos ao mesmo tempo.
+5. Deixar abertos `experiments/qos/20261216_181241/comparacao/rtt_percentis.png` e `comparacao/tabela.md`.
+6. Fazer um ensaio completo sem gravar. No fim do ensaio, esperar 5 minutos (ou reiniciar o painel com `monitoring.sh desativar --apagar-dados` e `ativar`) para os gráficos começarem vazios na gravação.
 
 ## Guião
 
@@ -38,6 +45,7 @@ sudo bash traffic/run.sh -t 30 --etiqueta demo_sem_qos
 
 - O `estado` mostra as VNFs inativas.
 - No resumo final: as **3 sondas, incluindo o VoIP, com RTT de cerca de 100 ms**, porque está tudo na mesma fila.
+- **No Grafana, enquanto o tráfego corre:** no gráfico "RTT das sondas", as 3 linhas juntas nos ~100 ms; em "Pacotes em fila", a fila do gargalo cheia; em "Descartes", o gargalo a deitar pacotes fora. Explicar: sem QoS, o VoIP espera na mesma fila que o bulk.
 
 ### 3. Ativar a cadeia (≈ 1 min)
 
@@ -46,7 +54,7 @@ sudo bash scripts/cadeia.sh ativar
 sudo bash scripts/cadeia.sh estado
 ```
 
-Mostrar as **4 VNFs ativas** e explicar que a cadeia se liga e desliga com um único script (orquestração).
+Mostrar as **4 VNFs ativas** e explicar que a cadeia se liga e desliga com um único script (orquestração). No Grafana, o painel "Estado da cadeia" passa a **ativa** (verde) no R2, no R3 e no R4.
 
 ### 4. Cada VNF em ação (≈ 2,5 min)
 
@@ -82,6 +90,13 @@ sudo bash traffic/run.sh -t 30 --intruso --monitor --etiqueta demo_qos
 
 ### 5. Resultado com QoS (≈ 1 min)
 
+**Este é o momento principal do vídeo.** No Grafana, no gráfico "RTT das sondas" (escala logarítmica), comparar a corrida da secção 2 com a da secção 4:
+
+- a linha verde (**EF, VoIP**) cai de ~100 ms para **menos de 1 ms**;
+- o AF41 (vídeo) também cai; o BE (bulk) fica alto, porque é ele que espera;
+- em "Débito por classe": o vídeo a ~5 Mbit/s, o VoIP garantido e o bulk com o que sobra;
+- em "Descartes": o police do AF41 (vídeo acima do contrato) e já não o gargalo.
+
 No resumo da corrida da secção 4, mostrar a **sonda EF abaixo de 1 ms** (contra cerca de 100 ms na secção 2) e o vídeo a 5 Mbit/s sem perda.
 
 ### 6. Resultados completos (≈ 1,5 min)
@@ -95,15 +110,16 @@ Mostrar o `rtt_percentis.png` e a `tabela.md` da experiência de 3 × 60 s:
 
 ### 7. Fecho (≈ 30 s)
 
-Mostrar a bateria de testes T01–T15 (`experiments/testes/`) e o repositório no GitHub (reprodutibilidade). Terminar com:
+Mostrar a bateria de testes T01–T16 (`experiments/testes/`) e o repositório no GitHub (reprodutibilidade). Terminar com:
 
 ```bash
 sudo bash scripts/cadeia.sh desativar
+sudo bash monitoring/monitoring.sh desativar
 ```
 
 ## Dicas
 
 - Gravar por secções e juntar no fim (OBS + Clipchamp, que vem com o Windows).
-- Durante os 30 s do `run.sh`, falar por cima ou cortar essa parte na edição.
+- Durante os 30 s do `run.sh`, falar por cima **a explicar os gráficos do Grafana**, que vão enchendo ao vivo, em vez de cortar.
 - Não correr a experiência de 3 × 60 s no vídeo: mostrar os resultados que já estão no repositório.
 - Se algum comando falhar no ensaio, confirmar o nome no `README.md`.
