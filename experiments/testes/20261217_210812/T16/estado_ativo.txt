@@ -1,0 +1,11 @@
+== exporter da cadeia
+  [OK]    exporter da cadeia a correr (PID 18330)
+== contentores
+       Name                   Command               State   Ports
+  ---------------------------------------------------------------
+  qsi-grafana      /run.sh                          Up           
+  qsi-prometheus   /bin/prometheus --config.f ...   Up           
+== Prometheus (targets)
+== Grafana
+  ok em http://10.0.2.15:3000
+ESTADO: ativo

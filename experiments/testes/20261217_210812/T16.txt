@@ -1,0 +1,65 @@
+===== T16 — Prometheus + Grafana em Docker (passo 14b) =====
+Data:        2026-12-17 21:08:12
+Repositório: /home/core/QSI-TP3 (commit 3dca54c)
+Resultados:  /home/core/QSI-TP3/experiments/testes/20261217_210812/T16
+Sessão:      /tmp/pycore.1
+[INFO]  PC-VoIP chega ao Servidor
+[INFO]  tbf do gargalo aplicado (scripts/bottleneck.sh)
+[INFO]  servidores iperf3 e eco das sondas à escuta (traffic/servidor.sh)
+
+--- 1) monitoring.sh ativar (21:08:13)
+  [OK] exporter da cadeia em http://127.0.0.1:9102/metrics
+  [AVISO] exporter do R4 sem resposta em http://127.0.0.1:9101/metrics (sobe com cadeia.sh ativar ou monitor.sh ativar); o resto do painel funciona
+  Creating volume "qsi_qsi-prometheus" with default driver
+  Creating volume "qsi_qsi-grafana" with default driver
+  Creating qsi-prometheus ... 
+  Creating qsi-prometheus ... done
+  Creating qsi-grafana    ... 
+  Creating qsi-grafana    ... done
+  [OK] Prometheus em http://10.0.2.15:9090 e Grafana em http://10.0.2.15:3000 (painel QSI-TP3; admin/admin para editar)
+[OK]    monitoring.sh ativar com código 0 (foi 0)
+[OK]    monitoring.sh estado com código 0 (foi 0)
+[OK]    exporter da cadeia: qsi_exporter_up 1
+[OK]    exporter da cadeia encontrou a sessão CORE
+
+--- 2) Sem a cadeia (baseline): run.sh -t 25 (21:08:15)
+[OK]    sondas ao vivo no Prometheus = 3 (aceite: 3 a 3)
+[OK]    RTT EF p50 sem QoS (ms) = 96.60633333333332 (aceite: >= 0)
+[OK]    R3 inativo no painel = 0 (aceite: 0 a 0)
+
+--- 3) Com a cadeia: cadeia.sh ativar e run.sh -t 25 (21:08:49)
+[OK]    cadeia.sh ativar com código 0 (foi 0)
+[OK]    targets UP no Prometheus (r4-monitor e cadeia) = 2 (aceite: 2 a 2)
+[OK]    R2 ativo no painel = 1 (aceite: 1 a 1)
+[OK]    R3 ativo no painel = 1 (aceite: 1 a 1)
+[OK]    débito AF41 no R3 (bit/s) = 4126070.3837333336 (aceite: 4000000 a 6000000)
+[OK]    débito AF41 à saída do R4 (bit/s) = 4233970.045333332 (aceite: >= 1000000)
+[OK]    RTT EF p50 com QoS (ms) = 0.3405 (aceite: <= 5)
+[OK]    RTT EF com QoS (0.3405 ms) menor do que sem QoS (96.60633333333332 ms)
+
+--- 4) Grafana (21:09:24)
+[OK]    Grafana /api/health ok
+[OK]    painel qsi-qos provisionado: painéis = 6 (aceite: >= 6)
+
+--- 5) monitoring.sh desativar (21:09:24)
+  Stopping qsi-grafana    ... 
+  Stopping qsi-prometheus ... 
+  Stopping qsi-grafana    ... done
+  Stopping qsi-prometheus ... done
+  Removing qsi-grafana    ... 
+  Removing qsi-prometheus ... 
+  Removing qsi-grafana    ... done
+  Removing qsi-prometheus ... done
+  [OK] exporter da cadeia parado
+  [OK] painel desligado
+[OK]    monitoring.sh desativar com código 0 (foi 0)
+[OK]    monitoring.sh estado com código 3 (foi 3)
+[OK]    contentores qsi-* a correr = 0 (aceite: 0 a 0)
+[INFO]  resumo: RTT EF p50 sem QoS 96.60633333333332 ms, com QoS 0.3405 ms; AF41 no R3 4126070.3837333336 bit/s
+
+--- Limpeza
+  bash '/home/core/QSI-TP3/monitoring/monitoring.sh' desativar
+  bash '/home/core/QSI-TP3/scripts/cadeia.sh' desativar --sessao '/tmp/pycore.1'
+
+RESULTADO T16: PASSOU
+Output: /home/core/QSI-TP3/experiments/testes/20261217_210812/T16.txt

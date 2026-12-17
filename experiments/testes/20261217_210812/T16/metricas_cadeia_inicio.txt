@@ -1,0 +1,19 @@
+# HELP qsi_gargalo_sent_bytes_total Bytes enviados pelo tbf do gargalo (R4 eth1)
+# TYPE qsi_gargalo_sent_bytes_total counter
+qsi_gargalo_sent_bytes_total 156
+# HELP qsi_gargalo_dropped_total Pacotes descartados pelo tbf do gargalo
+# TYPE qsi_gargalo_dropped_total counter
+qsi_gargalo_dropped_total 0
+# HELP qsi_gargalo_backlog_packets Pacotes em fila no tbf do gargalo
+# TYPE qsi_gargalo_backlog_packets gauge
+qsi_gargalo_backlog_packets 0
+# HELP qsi_vnf_ativa 1 se a VNF está ativa (R2: classificador a correr; R3: htb na eth1)
+# TYPE qsi_vnf_ativa gauge
+qsi_vnf_ativa{vnf="R2-Classifier"} 0
+qsi_vnf_ativa{vnf="R3-Policer"} 0
+# HELP qsi_sessao_encontrada 1 se há uma sessão CORE (/tmp/pycore.*)
+# TYPE qsi_sessao_encontrada gauge
+qsi_sessao_encontrada 1
+# HELP qsi_exporter_up 1 se o exporter da cadeia está a responder
+# TYPE qsi_exporter_up gauge
+qsi_exporter_up 1

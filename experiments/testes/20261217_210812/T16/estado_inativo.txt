@@ -1,0 +1,10 @@
+== exporter da cadeia
+  [INFO]  exporter da cadeia parado
+== contentores
+  Name   Command   State   Ports
+  ------------------------------
+== Prometheus (targets)
+  sem resposta
+== Grafana
+  sem resposta
+ESTADO: inativo

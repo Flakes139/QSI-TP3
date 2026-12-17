@@ -1,0 +1,45 @@
+# HELP qsi_gargalo_sent_bytes_total Bytes enviados pelo tbf do gargalo (R4 eth1)
+# TYPE qsi_gargalo_sent_bytes_total counter
+qsi_gargalo_sent_bytes_total 16672468
+# HELP qsi_gargalo_dropped_total Pacotes descartados pelo tbf do gargalo
+# TYPE qsi_gargalo_dropped_total counter
+qsi_gargalo_dropped_total 84
+# HELP qsi_gargalo_backlog_packets Pacotes em fila no tbf do gargalo
+# TYPE qsi_gargalo_backlog_packets gauge
+qsi_gargalo_backlog_packets 103
+# HELP qsi_sonda_ativa 1 se a sonda de RTT está a correr
+# TYPE qsi_sonda_ativa gauge
+qsi_sonda_ativa{classe="ef"} 1
+qsi_sonda_ativa{classe="af41"} 1
+qsi_sonda_ativa{classe="be"} 1
+# HELP qsi_sonda_enviados_total Pacotes enviados pela sonda
+# TYPE qsi_sonda_enviados_total counter
+qsi_sonda_enviados_total{classe="ef"} 162
+qsi_sonda_enviados_total{classe="af41"} 162
+qsi_sonda_enviados_total{classe="be"} 163
+# HELP qsi_sonda_recebidos_total Respostas recebidas pela sonda
+# TYPE qsi_sonda_recebidos_total counter
+qsi_sonda_recebidos_total{classe="ef"} 161
+qsi_sonda_recebidos_total{classe="af41"} 160
+qsi_sonda_recebidos_total{classe="be"} 162
+# HELP qsi_sonda_rtt_ms RTT da sonda no último segundo (ms)
+# TYPE qsi_sonda_rtt_ms gauge
+qsi_sonda_rtt_ms{classe="ef",estat="max"} 93.6
+qsi_sonda_rtt_ms{classe="ef",estat="p50"} 89.283
+qsi_sonda_rtt_ms{classe="ef",estat="p95"} 92.871
+qsi_sonda_rtt_ms{classe="af41",estat="max"} 93.507
+qsi_sonda_rtt_ms{classe="af41",estat="p50"} 89.517
+qsi_sonda_rtt_ms{classe="af41",estat="p95"} 93.341
+qsi_sonda_rtt_ms{classe="be",estat="max"} 94.334
+qsi_sonda_rtt_ms{classe="be",estat="p50"} 89.832
+qsi_sonda_rtt_ms{classe="be",estat="p95"} 93.659
+# HELP qsi_vnf_ativa 1 se a VNF está ativa (R2: classificador a correr; R3: htb na eth1)
+# TYPE qsi_vnf_ativa gauge
+qsi_vnf_ativa{vnf="R2-Classifier"} 0
+qsi_vnf_ativa{vnf="R3-Policer"} 0
+# HELP qsi_sessao_encontrada 1 se há uma sessão CORE (/tmp/pycore.*)
+# TYPE qsi_sessao_encontrada gauge
+qsi_sessao_encontrada 1
+# HELP qsi_exporter_up 1 se o exporter da cadeia está a responder
+# TYPE qsi_exporter_up gauge
+qsi_exporter_up 1

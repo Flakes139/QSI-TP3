@@ -1,0 +1,23 @@
+Sessão: /tmp/pycore.1
+Resultados: /home/core/QSI-TP3/experiments/testes/20261217_210812/T16/run_base
+1) Servidor: iperf3 à escuta em 5201, 5202, 5203 e eco das sondas em 5211, 5212, 5213/udp...
+   Servidor Servidor (10.0.2.10):
+   [OK]    iperf3 à escuta em 5201/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5202/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    iperf3 à escuta em 5203/tcp (controlo; dados UDP/TCP na mesma porta)
+   [OK]    eco da sonda de RTT à escuta em 5211/udp
+   [OK]    eco da sonda de RTT à escuta em 5212/udp
+   [OK]    eco da sonda de RTT à escuta em 5213/udp
+2) Bulk a enviar (32 s, 1 fluxo(s); as outras classes começam daqui a 5 s)...
+3) Medição (25 s): voip video bulk + sondas ef af41 be
+   à espera que terminem (~27 s)...
+
+===== Resumo (20261217_210815, T16_run_base) — tbf do gargalo: OK =====
+voip   UDP    0.100 Mbit/s  jitter   0.959 ms  perda 3/1954 (0.15 %)
+video  UDP    5.000 Mbit/s  jitter   1.116 ms  perda 82/13021 (0.63 %)
+bulk   TCP  enviado    5.74 Mbit/s  recebido    5.60 Mbit/s  retransmissões 51
+sonda ef   5211/udp (PC-VoIP)  RTT p50  99.563 ms  p95 111.037 ms  jitter   1.656 ms  perda 0/500 (0.0 %)
+sonda af41 5212/udp (PC-Video)  RTT p50  99.571 ms  p95 111.066 ms  jitter   1.631 ms  perda 2/500 (0.4 %)
+sonda be   5213/udp (PC-Bulk)  RTT p50  99.735 ms  p95 111.151 ms  jitter   1.600 ms  perda 0/500 (0.0 %)
+
+Resultados completos em /home/core/QSI-TP3/experiments/testes/20261217_210812/T16/run_base
