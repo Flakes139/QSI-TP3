@@ -1,0 +1,12 @@
+# Prometheus do passo 14b: lê os dois exporters de 3 em 3 s.
+global:
+  scrape_interval: 3s
+  scrape_timeout: 3s
+
+scrape_configs:
+  - job_name: r4-monitor          # exporter do R4 (passo 14)
+    static_configs:
+      - targets: ["127.0.0.1:9101"]
+  - job_name: cadeia              # R2, R3, gargalo e sondas (exporter_cadeia.py)
+    static_configs:
+      - targets: ["127.0.0.1:9102"]

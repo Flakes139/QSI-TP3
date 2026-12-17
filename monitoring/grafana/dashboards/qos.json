@@ -1,0 +1,86 @@
+{
+  "uid": "qsi-qos",
+  "title": "QSI-TP3 — QoS na cadeia de VNFs",
+  "tags": ["qsi"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {"from": "now-10m", "to": "now"},
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Estado da cadeia",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "qsi_vnf_ativa", "legendFormat": "{{vnf}}", "instant": true},
+        {"refId": "B", "expr": "qos_exporter_up", "legendFormat": "R4-Monitor", "instant": true}
+      ],
+      "options": {"colorMode": "background", "graphMode": "none", "textMode": "value_and_name"},
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {"0": {"text": "desligada", "color": "red"}, "1": {"text": "ativa", "color": "green"}}}],
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+      }, "overrides": []}
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "RTT das sondas por classe (p50, ms)",
+      "description": "Sem a cadeia todas as classes esperam na fila do gargalo (~100 ms). Com a cadeia o EF passa à frente.",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "qsi_sonda_rtt_ms{estat=\"p50\"}", "legendFormat": "{{classe}}"}],
+      "fieldConfig": {"defaults": {"unit": "ms", "custom": {"scaleDistribution": {"type": "log", "log": 10}, "lineWidth": 2}}, "overrides": [
+        {"matcher": {"id": "byRegexp", "options": "/^ef$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^af41$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^be$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+      ]}
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Débito por classe no R3 e total no gargalo",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "rate(qsi_r3_class_bytes_total{classe!=\"total\"}[$__rate_interval]) * 8", "legendFormat": "{{classe}}"},
+        {"refId": "B", "expr": "rate(qsi_gargalo_sent_bytes_total[$__rate_interval]) * 8", "legendFormat": "gargalo (total)"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "bps", "min": 0, "custom": {"lineWidth": 2}}, "overrides": [
+        {"matcher": {"id": "byRegexp", "options": "/^ef$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^af41$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^be$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]},
+        {"matcher": {"id": "byName", "options": "gargalo (total)"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "text"}}, {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}}]}
+      ]}
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Descartes (pacotes/s)",
+      "description": "police AF41: vídeo acima do contrato. Fila de cada classe no R3. Gargalo: tbf do R4.",
+      "gridPos": {"x": 0, "y": 13, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "rate(qsi_r3_police_dropped_total[$__rate_interval])", "legendFormat": "police AF41"},
+        {"refId": "B", "expr": "rate(qsi_r3_fila_dropped_total{classe!=\"total\"}[$__rate_interval])", "legendFormat": "fila {{classe}}"},
+        {"refId": "C", "expr": "rate(qsi_gargalo_dropped_total[$__rate_interval])", "legendFormat": "gargalo"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "pps", "min": 0}, "overrides": []}
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Pacotes em fila",
+      "gridPos": {"x": 8, "y": 13, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "qsi_r3_fila_backlog_packets{classe!=\"total\"}", "legendFormat": "R3 {{classe}}"},
+        {"refId": "B", "expr": "qsi_gargalo_backlog_packets", "legendFormat": "gargalo"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []}
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Perda das sondas (%)",
+      "gridPos": {"x": 16, "y": 13, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * (1 - rate(qsi_sonda_recebidos_total[30s]) / rate(qsi_sonda_enviados_total[30s]))", "legendFormat": "{{classe}}"}],
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0}, "overrides": [
+        {"matcher": {"id": "byRegexp", "options": "/^ef$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^af41$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+        {"matcher": {"id": "byRegexp", "options": "/^be$/i"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}
+      ]}
+    }
+  ]
+}

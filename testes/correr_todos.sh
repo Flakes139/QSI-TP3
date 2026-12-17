@@ -10,12 +10,12 @@
 # em experiments/testes/<data>/TXX/. Os testes das VNFs (T12: firewall do R1,
 # passo 11; T13: classificador do R2, passo 12; T14: policer do R3 com a
 # cadeia R1+R2+R3, passo 13; T15: monitor do R4 e cadeia completa, passos 14
-# e 15) ativam as VNFs e desativam-nas no fim (trap); como correm depois dos
+# e 15; T16: Prometheus + Grafana, passo 14b) ativam as VNFs e desativam-nas no fim (trap); como correm depois dos
 # T01-T11, esses correm sempre sem VNFs.
 #
 # Como se executa (o repositório pode estar em /home/core/qsi ou em
 # /media/sf_QSI-TP3; os caminhos são resolvidos pela localização do script):
-#   sudo bash /home/core/qsi/testes/correr_todos.sh             # todos, T01-T15 (~14 min)
+#   sudo bash /home/core/qsi/testes/correr_todos.sh             # todos, T01-T16 (~16 min)
 #   sudo bash /home/core/qsi/testes/correr_todos.sh T12         # só a firewall (passo 11)
 #   sudo bash /home/core/qsi/testes/correr_todos.sh T13         # só o classificador (passo 12)
 #   sudo bash /home/core/qsi/testes/correr_todos.sh T14         # só o policer + cadeia (passo 13)

@@ -36,6 +36,11 @@
 # recebidos consecutivos, no estilo da RFC 3550). Sem --json, o resumo JSON
 # vai para o stdout. Uma linha de resumo legível vai sempre para o stderr.
 #
+# Ao vivo (passo 14b): com --vivo FICHEIRO, o cliente reescreve FICHEIRO a
+# cada segundo (JSON: enviados e recebidos acumulados e RTT p50/p95/max dos
+# pacotes recebidos no último segundo). É lido pelo monitoring/exporter_cadeia.py
+# para o Grafana. O run.sh passa --vivo /tmp/qsi-rtt/vivo_<classe>.json.
+#
 # Ajuda: python3 rtt_probe.py -h | servidor -h | cliente -h
 # Código de saída do cliente: 0 se recebeu pelo menos uma resposta, 1 se não
 # recebeu nenhuma (eco parado, firewall, rota), 2 em erro de utilização.
@@ -248,6 +253,24 @@ def _r(x, n=3):
     return None if x is None else round(x, n)
 
 
+def _escrever_vivo(caminho, classe, enviados, recebidos, janela_ms, terminado):
+    """Estado ao vivo da sonda (escrita atómica: o leitor nunca vê meio ficheiro)."""
+    ordenados = sorted(janela_ms)
+    dados = {"classe": classe, "t_unix": round(time.time(), 3), "enviados": enviados,
+             "recebidos": recebidos, "terminado": terminado,
+             "janela_rtt_ms": {"n": len(ordenados), "p50": _r(percentil(ordenados, 50)),
+                               "p95": _r(percentil(ordenados, 95)),
+                               "max": _r(ordenados[-1] if ordenados else None)}}
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
+        tmp = caminho + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(dados, fh)
+        os.replace(tmp, caminho)
+    except OSError:
+        pass   # o estado ao vivo é só para o painel: nunca faz falhar a medição
+
+
 def cliente(args):
     if args.porta is None:
         porta = CLASSES[args.classe]
@@ -284,6 +307,8 @@ def cliente(args):
     invalidos = 0
     recusados = 0       # ICMP port unreachable (eco parado no Servidor)
     max_seq_rx = -1
+    janela_ms = []      # RTTs recebidos desde a última escrita do --vivo
+    prox_vivo = 0
 
     print("[sonda %s] %s -> %s:%d/udp, %.0f pkt/s, %d B, %.1f s, timeout %.1f s"
           % (classe, socket.gethostname(), args.servidor, porta, args.taxa, args.tamanho,
@@ -296,6 +321,10 @@ def cliente(args):
     fim_espera = None
     while True:
         agora = time.monotonic_ns()
+        if args.vivo and agora >= prox_vivo:
+            _escrever_vivo(args.vivo, classe, seq, len(rtt), janela_ms, False)
+            janela_ms = []
+            prox_vivo = agora + 1_000_000_000
         if _parar and fim_espera is None:
             n_total = seq                       # interrompido: não envia mais, espera as respostas
             fim_espera = agora + timeout_ns
@@ -346,11 +375,14 @@ def cliente(args):
                     tardios += 1
                     continue
                 rtt[sq] = d
+                janela_ms.append(d / 1e6)
                 if sq < max_seq_rx:
                     fora_ordem += 1
                 else:
                     max_seq_rx = sq
     s.close()
+    if args.vivo:
+        _escrever_vivo(args.vivo, classe, seq, len(rtt), janela_ms, True)
 
     enviados = seq
     recebidos = len(rtt)
@@ -449,6 +481,8 @@ def main(argv=None):
                     help="s sem resposta para dar o pacote como perdido (omissão: %(default)s)")
     cp.add_argument("--csv", default=None, help="ficheiro CSV por pacote")
     cp.add_argument("--json", default=None, help="ficheiro do resumo JSON (sem isto: stdout)")
+    cp.add_argument("--vivo", default=None,
+                    help="ficheiro JSON reescrito a cada segundo com o estado ao vivo (painel do passo 14b)")
 
     args = ap.parse_args(argv)
     if args.modo == "servidor":

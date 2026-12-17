@@ -1,0 +1,36 @@
+# Prometheus + Grafana do passo 14b. Corre na VM, fora dos nós do CORE.
+# Normalmente é arrancado por monitoring/monitoring.sh ativar.
+#
+# network_mode: host — os contentores usam a rede da VM, por isso o
+# Prometheus chega aos dois exporters em 127.0.0.1:
+#   127.0.0.1:9101  exporter do R4 (proxy na VM, monitor.sh / cadeia.sh ativar)
+#   127.0.0.1:9102  exporter da cadeia (monitoring/exporter_cadeia.py)
+# Prometheus: http://<VM>:9090   Grafana: http://<VM>:3000 (sem login; admin/admin para editar)
+version: "3.7"   # para o docker-compose 1.x do Ubuntu 20.04
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.2
+    container_name: qsi-prometheus
+    network_mode: host
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - qsi-prometheus:/prometheus
+
+  grafana:
+    image: grafana/grafana:10.4.5
+    container_name: qsi-grafana
+    network_mode: host
+    depends_on: [prometheus]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # ver o painel sem login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/qos.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - qsi-grafana:/var/lib/grafana
+
+volumes:
+  qsi-prometheus:
+  qsi-grafana:

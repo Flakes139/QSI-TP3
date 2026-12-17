@@ -411,6 +411,20 @@ sudo bash /home/core/qsi/vnfs/monitor/teste.sh                     # teste isola
 
 No terminal do nó R4-Monitor: `bash /home/core/qsi/vnfs/monitor/monitor.sh ativar --local` (sem proxy). O `coletor.py` grava `metricas.csv` (formato longo: `t_s,t_unix,metrica,labels,valor`), `debito.csv` (Mbit/s por classe na eth1, tx da eth1, descartes e fila do tbf em cada intervalo) e `resumo.txt`. O monitor só conta, por isso o `baseline.sh` aceita-o (fica registado como aviso no `meta.txt`). Como as outras VNFs, perde-se com o Stop da sessão; depois de um novo Start, voltar a correr `ativar` (o proxy fica preso à sessão antiga). Se as regras falharem por falta de módulo: `sudo modprobe xt_dscp xt_comment` na VM.
 
+### Painel ao vivo: Prometheus + Grafana (passo 14b)
+
+Na VM, fora dos nós, com a sessão em Start. Na primeira vez é preciso instalar o Docker (com Internet): `sudo apt-get install -y docker.io docker-compose`.
+
+```bash
+sudo bash /home/core/qsi/monitoring/monitoring.sh ativar       # exporter da cadeia (9102) + Prometheus (9090) + Grafana (3000)
+sudo bash /home/core/qsi/traffic/run.sh -t 300                 # tráfego e sondas (o painel lê-as ao vivo)
+sudo bash /home/core/qsi/scripts/cadeia.sh ativar              # a meio: liga a cadeia e vê-se o RTT do EF a cair
+sudo bash /home/core/qsi/monitoring/monitoring.sh estado
+sudo bash /home/core/qsi/monitoring/monitoring.sh desativar    # --apagar-dados apaga também o histórico
+```
+
+Abrir `http://localhost:3000` no browser da VM (sem login). O painel "QSI-TP3 — QoS na cadeia de VNFs" tem 6 gráficos: estado das VNFs, RTT p50 por classe, débito por classe (R3) e total no gargalo, descartes, filas e perda das sondas. O exporter da cadeia (`monitoring/exporter_cadeia.py`) lê os nós por `vcmd` a cada scrape; o exporter do R4 (9101) sobe com `cadeia.sh ativar` ou `monitor.sh ativar`. Para o vídeo: começar sem a cadeia (RTT de todas as classes ~100 ms) e ligá-la a meio do `run.sh`.
+
 ### Experiência antes/depois: sem QoS vs cadeia completa (passo 18)
 
 Com a sessão em Start (~40 s para o OSPF, `check_connectivity.sh` sem falhas), num terminal da VM fora dos nós:

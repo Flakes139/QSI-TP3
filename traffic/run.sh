@@ -311,7 +311,7 @@ if [ "$COM_SONDAS" -eq 1 ]; then
   for s in "${SONDAS[@]}"; do
     no "${SONDA_NO[$s]}" python3 "$SCRIPT_DIR/rtt_probe.py" cliente --classe "$s" -s "$SERVER_IP" \
        -p "${SONDA_PORTA[$s]}" -r "$SONDA_TAXA" -l "$SONDA_TAMANHO" -t "$DURACAO" --timeout "$SONDA_TIMEOUT" \
-       --csv "$OUT/rtt_$s.csv" --json "$OUT/rtt_$s.json" </dev/null 2>"$OUT/rtt_$s.log" &
+       --csv "$OUT/rtt_$s.csv" --json "$OUT/rtt_$s.json" --vivo "/tmp/qsi-rtt/vivo_$s.json" </dev/null 2>"$OUT/rtt_$s.log" &
     PIDS[rtt_$s]=$!
   done
 fi
